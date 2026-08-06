@@ -1,0 +1,22 @@
+# Entornos virtuales
+venv/
+.venv/
+
+# Caché de Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Dependencias y builds
+node_modules/
+dist/
+build/
+
+# Credenciales y archivos sensibles
+.env
+*.sql
+
+# Logs e IDEs
+*.log
+.vscode/
+.idea/

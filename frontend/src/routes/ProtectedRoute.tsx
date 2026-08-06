@@ -1,0 +1,24 @@
+import { Navigate } from "react-router-dom"
+import { useAuth } from "../context/AuthContext"
+
+export default function ProtectedRoute({
+  children
+}: {
+  children: React.ReactNode
+}) {
+
+  const {
+    user,
+    loading
+  } = useAuth()
+
+  if (loading) {
+    return <h1>Loading...</h1>
+  }
+
+  if (!user) {
+    return <Navigate to="/403" />
+  }
+
+  return children
+}
