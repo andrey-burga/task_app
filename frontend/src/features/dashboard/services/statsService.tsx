@@ -1,10 +1,33 @@
 import { api } from "../../../api/client";
 
-// 1. Definimos la estructura exacta que responde tu backend
+export interface DailyActivityPoint {
+  date: string;
+  label: string;
+  completed_tasks: number;
+  focus_minutes: number;
+}
+
+export interface CrossPillarInsight {
+  id: string;
+  pillar: "nutrition" | "finance" | "productivity" | "recomposition";
+  severity: "success" | "warning" | "info";
+  title: string;
+  description: string;
+  metric_label: string;
+  action_label: string;
+  action_path: string;
+}
+
 export interface ApiStats {
+  total_tasks?: number;
+  completed_tasks?: number;
+  pending_tasks?: number;
+  completion_rate?: number;
   current_streak: number;
-  // Añade aquí otros campos que devuelva tu endpoint /stats si los necesitas, por ejemplo:
-  // total_completed_ever?: number;
+  today_focus_minutes?: number;
+  total_focus_minutes?: number;
+  daily_activity?: DailyActivityPoint[];
+  insights?: CrossPillarInsight[];
 }
 
 export const getStats = async (): Promise<ApiStats> => {

@@ -38,8 +38,13 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // Verificamos si el error es 401 y que no estemos ya intentando refrescar el token
-    if (error.response && error.response.status === 401 && !originalRequest._retry) {
+    const reqUrl = String(originalRequest?.url || "");
+    const isAuthEndpoint =
+      reqUrl.includes("/auth/login") ||
+      reqUrl.includes("/auth/register") ||
+      reqUrl.includes("/auth/refresh");
+
+    if (error.response && error.response.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true; // Marcamos la petición para evitar bucles infinitos
 
       try {

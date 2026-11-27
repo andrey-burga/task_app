@@ -1,5 +1,5 @@
 import React from 'react';
-import { type EquipmentSelection } from './AssessmentForm';
+import { type EquipmentSelection } from '../types/assessment';
 
 interface EquipmentTabProps {
   equipment: EquipmentSelection;

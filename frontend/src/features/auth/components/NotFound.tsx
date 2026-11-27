@@ -5,7 +5,7 @@ export default function NotFound() {
     <div className="flex flex-col items-center justify-center text-sm max-md:px-4 py-20 min-h-[60vh]">
       {/* Título Principal - Ahora va de un gris muy oscuro a un gris medio */}
       <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-gray-900 to-gray-500 bg-clip-text text-transparent">
-        404 No encotrado
+        404 No encontrado
       </h1>
 
       {/* Línea Divisoria - Ahora va de gris medio a un gris muy suave */}
@@ -21,7 +21,7 @@ export default function NotFound() {
         to="/" 
         className="group flex items-center gap-1 bg-gray-900 hover:bg-gray-800 px-7 py-2.5 text-white rounded-full mt-10 font-medium active:scale-95 transition-all shadow-sm"
       >
-        Back to Home
+        Volver al inicio
         <svg 
           className="group-hover:translate-x-0.5 transition" 
           width="22" 

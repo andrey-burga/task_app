@@ -32,8 +32,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true)
 
   const checkProfileAndNavigate = async (currentUser: User): Promise<void> => {
-    // 👈 Cambiamos la validación para leer el 'role' que devuelve tu API
+    const isAdmin = currentUser.role === "admin"
     const isNutritionist = currentUser.role === "nutritionist" || currentUser.isNutritionist
+
+    if (isAdmin) {
+      navigate("/admin")
+      return
+    }
 
     if (isNutritionist) {
       navigate("/nutritionist/dashboard")
@@ -51,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    navigate("/tasks")
+    navigate("/dashboard")
   }
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 
@@ -8,17 +8,22 @@ interface AdminLayoutProps {
 }
 
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, pageTitle }) => {
-  return (
-    <div className="flex bg-slate-50 min-h-screen text-slate-900 font-sans antialiased">
-      {/* Menú Lateral Fijo */}
-      <Sidebar />
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
-      {/* Contenido Derecho de la Pantalla */}
+  return (
+    <div className="flex bg-slate-50/70 min-h-screen text-slate-900 antialiased">
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+        mobileOpen={mobileDrawerOpen}
+        onCloseMobile={() => setMobileDrawerOpen(false)}
+      />
+
       <div className="flex-1 flex flex-col min-w-0">
-        <Header title={pageTitle} />
-        
-        {/* Espacio donde se renderizará cada página específica */}
-        <main className="flex-1 p-8 overflow-y-auto max-w-[1600px] w-full mx-auto">
+        <Header title={pageTitle} onOpenMobile={() => setMobileDrawerOpen(true)} />
+
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
           {children}
         </main>
       </div>

@@ -1,189 +1,293 @@
-import { useState, useMemo } from "react"
-import { useTasks } from "../hooks/useTasks"
-import TaskList from "../components/TaskList"
-import TaskForm from "../components/TaskForm"
-import DashboardStats from "../../dashboard/components/DashboardStats"
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Flame, Search, ListTodo } from "lucide-react";
+import { useTasks } from "../hooks/useTasks";
+import TaskList from "../components/TaskList";
+import TaskForm from "../components/TaskForm";
+import DashboardStats from "../../dashboard/components/DashboardStats";
+import { FocusTimerWidget } from "../components/FocusTimerWidget";
+import { ProductivityActivityChart } from "../components/ProductivityActivityChart";
+import type { TaskCategory, TaskPriority } from "../../../types/task";
+
+type ViewFilter = "today" | "pending" | "completed" | "all";
+type CategoryFilter = "all" | TaskCategory;
+type SortMode = "priority" | "due_date" | "recent";
+
+const PRIORITY_WEIGHT: Record<TaskPriority, number> = {
+  alta: 3,
+  media: 2,
+  baja: 1,
+};
 
 export default function TasksPage() {
-    const {
-        tasks,
-        loading,
-        stats,
-        addTask,
-        removeTask,
-        toggleTask,
-        editTask
-    } = useTasks()
+  const {
+    tasks,
+    loading,
+    stats,
+    addTask,
+    removeTask,
+    toggleTask,
+    editTask,
+    logFocusSession,
+    isLoggingFocus,
+  } = useTasks();
 
-    const [filter, setFilter] = useState<"all" | "pending" | "completed">("all")
-    const [search, setSearch] = useState("")
+  const [searchParams] = useSearchParams();
+  const [filter, setFilter] = useState<ViewFilter>("pending");
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
+  const [sortMode, setSortMode] = useState<SortMode>("priority");
+  const [search, setSearch] = useState("");
+  const [focusedTaskId, setFocusedTaskId] = useState<number | null>(() => {
+    const raw = searchParams.get("focus");
+    const parsed = raw ? Number(raw) : NaN;
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  });
 
-    // Filtro y búsqueda de tareas
-    const filteredTasks = useMemo(() => {
-        // Aseguramos que 'tasks' sea un array. Si viene null, undefined u objeto, usamos []
-        const safeTasks = Array.isArray(tasks) ? tasks : [];
+  const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const pendingTasks = useMemo(() => tasks.filter((t) => !t.completed), [tasks]);
 
-        return safeTasks.filter(task => {
-            const matchesFilter =
-                filter === "all"
-                    ? true
-                    : filter === "pending"
-                        ? !task.completed
-                        : task.completed;
+  const filteredTasks = useMemo(() => {
+    const safeTasks = Array.isArray(tasks) ? tasks : [];
 
-            // El operador ?. evitará fallos si por alguna razón el título viene vacío
-            const matchesSearch = (task.title || "")
-                .toLowerCase()
-                .includes(search.toLowerCase());
+    const filtered = safeTasks.filter((task) => {
+      if (filter === "today") {
+        const isDueTodayOrOverdue = Boolean(task.due_date && task.due_date <= todayStr);
+        const isCreatedToday = task.created_at?.startsWith(todayStr);
+        if (!isDueTodayOrOverdue && !isCreatedToday) return false;
+      } else if (filter === "pending" && task.completed) {
+        return false;
+      } else if (filter === "completed" && !task.completed) {
+        return false;
+      }
 
-            return matchesFilter && matchesSearch;
-        });
-    }, [tasks, filter, search]);
+      if (categoryFilter !== "all" && task.category !== categoryFilter) {
+        return false;
+      }
 
-    const getFilterClass = (buttonFilter: "all" | "pending" | "completed") => {
-        const baseClass = "px-4 py-2 text-xs font-semibold rounded-xl transition-all duration-200 ease-in-out flex-1 sm:flex-initial text-center"
-        return filter === buttonFilter
-            ? `${baseClass} bg-indigo-600 text-white shadow-sm shadow-indigo-200`
-            : `${baseClass} text-gray-500 hover:text-gray-900 hover:bg-gray-100`
-    }
+      if (search.trim()) {
+        const q = search.trim().toLowerCase();
+        const matchesTitle = (task.title || "").toLowerCase().includes(q);
+        const matchesDesc = (task.description || "").toLowerCase().includes(q);
+        if (!matchesTitle && !matchesDesc) return false;
+      }
 
-    if (loading) {
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-gray-50">
-                <div className="text-center space-y-3">
-                    <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-                    <h1 className="text-sm font-medium text-gray-500 animate-pulse">Cargando tus tareas...</h1>
-                </div>
-            </div>
-        )
-    }
+      return true;
+    });
 
-    const racha = stats?.current_streak || 0
+    return [...filtered].sort((a, b) => {
+      if (a.completed !== b.completed) {
+        return a.completed ? 1 : -1;
+      }
 
+      if (sortMode === "priority") {
+        const pa = PRIORITY_WEIGHT[a.priority || "media"] ?? 2;
+        const pb = PRIORITY_WEIGHT[b.priority || "media"] ?? 2;
+        if (pa !== pb) return pb - pa;
+        const da = a.due_date || "9999-12-31";
+        const db = b.due_date || "9999-12-31";
+        if (da !== db) return da.localeCompare(db);
+      } else if (sortMode === "due_date") {
+        const da = a.due_date || "9999-12-31";
+        const db = b.due_date || "9999-12-31";
+        if (da !== db) return da.localeCompare(db);
+      }
+
+      return (b.created_at || "").localeCompare(a.created_at || "");
+    });
+  }, [tasks, filter, categoryFilter, sortMode, search, todayStr]);
+
+  if (loading) {
     return (
-        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-10 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-6xl mx-auto space-y-8">
-
-                {/* Cabecera de la página */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-gray-200/80 pb-6 gap-4">
-                    <div>
-                        <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight sm:text-4xl">
-                            Mis Tareas
-                        </h1>
-                        <p className="mt-2 text-sm text-gray-500">
-                            Organiza tu día, gestiona tus pendientes y mantén el enfoque.
-                        </p>
-                    </div>
-
-                    {/* Racha */}
-                    {racha > 0 && (
-                        <div className="bg-white border border-gray-200 p-4 rounded-2xl shadow-sm flex items-center space-x-3 self-start sm:self-center">
-                            <div className="relative flex items-center justify-center bg-amber-50 p-2 rounded-xl">
-                                <span className="text-xl">🔥</span>
-                            </div>
-                            <div>
-                                <p className="text-sm font-extrabold text-gray-900">
-                                    {racha} {racha === 1 ? 'día' : 'días'}
-                                </p>
-                                <p className="text-[11px] text-gray-400 font-medium">¡Racha activa, sigue así!</p>
-                            </div>
-                        </div>
-                    )}
-                </div>
-
-                {/* 📊 SECCIÓN DE INFORMACIÓN: Resumen rápido en la parte superior */}
-                {stats && (
-                    <div className="bg-white/50 backdrop-blur-sm p-1 rounded-3xl border border-gray-200/50">
-                        <DashboardStats stats={stats} />
-                    </div>
-                )}
-
-
-                {/* Grid Principal corregido: Eliminamos items-start para que hereden la misma altura */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8 ">
-
-                    {/* 📝 Tarjeta de Nueva Tarea (Izquierda) */}
-                    <section className="md:col-span-1 md:sticky md:top-6 h-full">
-                        <div className="bg-white rounded-2xl border border-gray-200/60 p-6 shadow-sm hover:shadow-md transition-all duration-300 h-full flex flex-col justify-between">
-                            <div>
-                                <div className="mb-5">
-                                    <h3 className="text-sm font-bold text-gray-800">Nueva Tarea</h3>
-                                    <p className="text-xs text-gray-400 mt-0.5">Organiza tu día en un segundo.</p>
-                                </div>
-                                <TaskForm onCreate={addTask} />
-                            </div>
-                            {/* Un pequeño footer o espacio libre mantiene el equilibrio visual si el formulario es corto */}
-                        </div>
-                    </section>
-
-                    {/* 📋 Tarjeta de Lista de Pendientes (Derecha) */}
-                    <main className="md:col-span-2 bg-white rounded-2xl border border-gray-200/60 p-6 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col h-full justify-between space-y-6">
-                        <div className="flex-1 flex flex-col space-y-6">
-                            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-                                <div className="flex items-center space-x-2">
-                                    <span className="flex h-2 w-2 rounded-full bg-indigo-500 animate-pulse" />
-                                    <h2 className="text-xs font-bold text-gray-400 uppercase tracking-widest">
-                                        Tu Lista de Pendientes
-                                    </h2>
-                                </div>
-                                <span className="px-2.5 py-1 text-xs font-semibold bg-indigo-50 text-indigo-600 rounded-full">
-                                    {filteredTasks.length} tareas
-                                </span>
-                            </div>
-
-                            {/* Buscador */}
-                            <div className="relative">
-                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                    <svg className="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                                    </svg>
-                                </div>
-                                <input
-                                    type="text"
-                                    placeholder="Buscar tarea por título..."
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all duration-200 placeholder-gray-400 text-gray-700 outline-none"
-                                />
-                            </div>
-
-                            {/* Filtros */}
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-50 p-2 rounded-xl border border-gray-100">
-                                <div className="flex gap-1 w-full sm:w-auto">
-                                    <button className={getFilterClass("all")} onClick={() => setFilter("all")}>Todas</button>
-                                    <button className={getFilterClass("pending")} onClick={() => setFilter("pending")}>Pendientes</button>
-                                    <button className={getFilterClass("completed")} onClick={() => setFilter("completed")}>Completadas</button>
-                                </div>
-                                <span className="text-xs font-medium text-gray-400 px-2 text-center sm:text-right">
-                                    {search ? `Encontradas: ${filteredTasks.length}` : `Mostrando: ${filteredTasks.length} de ${tasks.length}`}
-                                </span>
-                            </div>
-
-                            {/* Listado con scroll interno controlado para que no deforme la tarjeta */}
-                            <div className="overflow-y-auto pr-1 flex-1 min-h-[180px] max-h-[200px]">
-                                {filteredTasks.length > 0 ? (
-                                    <TaskList
-                                        tasks={filteredTasks}
-                                        onDelete={removeTask}
-                                        onToggle={toggleTask}
-                                        onEdit={editTask}
-                                    />
-                                ) : (
-                                    <div className="flex flex-col items-center justify-center h-full min-h-[280px] text-gray-400 border-2 border-dashed border-gray-100 rounded-2xl p-4">
-                                        <svg className="w-8 h-8 text-gray-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                                        </svg>
-                                        <p className="text-sm font-medium text-gray-500">No se encontraron tareas</p>
-                                        <p className="text-xs text-gray-400">Prueba cambiando el filtro o tu búsqueda.</p>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </main>
-                </div>
-
-
-            </div>
+      <div className="space-y-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-24 bg-white border border-slate-200/80 rounded-2xl animate-pulse" />
+          ))}
         </div>
-    )
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-4 h-96 bg-white border border-slate-200/80 rounded-2xl animate-pulse" />
+          <div className="lg:col-span-8 h-96 bg-white border border-slate-200/80 rounded-2xl animate-pulse" />
+        </div>
+      </div>
+    );
+  }
+
+  const streak = stats?.current_streak || 0;
+
+  return (
+    <div className="space-y-6">
+      {/* Context Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Productividad y Enfoque
+          </h1>
+          <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
+            Gestiona prioridades, fechas límite y bloques Pomodoro sincronizados con tu racha diaria.
+          </p>
+        </div>
+
+        <div className="bg-white border border-slate-200/80 px-4 py-2.5 rounded-xl flex items-center gap-3 self-start sm:self-center">
+          <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <Flame className="w-4 h-4" />
+          </div>
+          <div className="tabular-nums">
+            <p className="text-sm font-bold text-slate-900">
+              {streak} {streak === 1 ? "día" : "días"}
+            </p>
+            <p className="text-[11px] text-slate-500 font-medium">Racha activa</p>
+          </div>
+        </div>
+      </div>
+
+      {/* ZONE 1: TOP KPI SUMMARY STRIP */}
+      <DashboardStats stats={stats} />
+
+      {/* ZONE 2: PRIMARY INTERACTIVE WORKSPACE (Task List + Side Action Panel) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/80 p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+            <h2 className="text-base font-bold text-slate-900">Agenda Operativa</h2>
+            <span className="text-xs font-semibold text-slate-500 tabular-nums">
+              Mostrando {filteredTasks.length} de {tasks.length} tarea(s)
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex bg-slate-100 p-1 rounded-xl">
+                {(
+                  [
+                    { key: "today", label: "Hoy" },
+                    { key: "pending", label: "Pendientes" },
+                    { key: "completed", label: "Completadas" },
+                    { key: "all", label: "Todas" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setFilter(tab.key)}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                      filter === tab.key
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-900"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value as CategoryFilter)}
+                  className="px-3 py-1.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 cursor-pointer"
+                  aria-label="Filtrar por categoría"
+                >
+                  <option value="all">Todas las categorías</option>
+                  <option value="trabajo">Trabajo</option>
+                  <option value="salud">Salud / Entreno</option>
+                  <option value="finanzas">Finanzas</option>
+                  <option value="personal">Personal</option>
+                </select>
+
+                <select
+                  value={sortMode}
+                  onChange={(e) => setSortMode(e.target.value as SortMode)}
+                  className="px-3 py-1.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 cursor-pointer"
+                  aria-label="Ordenar tareas"
+                >
+                  <option value="priority">Orden: Prioridad</option>
+                  <option value="due_date">Orden: Fecha límite</option>
+                  <option value="recent">Orden: Recientes</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Buscar por título o descripción..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-sm focus:bg-white focus:border-blue-500 outline-none"
+              />
+            </div>
+          </div>
+
+          {filteredTasks.length > 0 ? (
+            <div className="max-h-[460px] overflow-y-auto pr-1">
+              <TaskList
+                tasks={filteredTasks}
+                focusedTaskId={focusedTaskId}
+                onDelete={removeTask}
+                onToggle={toggleTask}
+                onEdit={editTask}
+                onFocusTask={(id) =>
+                  setFocusedTaskId((prev) => (prev === id ? null : id))
+                }
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-12 px-4 text-center border border-dashed border-slate-200 rounded-xl">
+              <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mb-2.5">
+                <ListTodo className="w-5 h-5" />
+              </div>
+              <p className="text-sm font-semibold text-slate-800">
+                No hay tareas en esta vista
+              </p>
+              <p className="text-xs text-slate-500 mt-1 max-w-sm">
+                Ajusta los filtros activos o registra una nueva tarea desde el panel lateral.
+              </p>
+              {(filter !== "all" || categoryFilter !== "all" || search) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilter("all");
+                    setCategoryFilter("all");
+                    setSearch("");
+                  }}
+                  className="mt-3 px-3.5 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors cursor-pointer"
+                >
+                  Ver todas las tareas
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-4 space-y-6">
+          <FocusTimerWidget
+            pendingTasks={pendingTasks}
+            selectedTaskId={focusedTaskId}
+            onSelectTaskId={setFocusedTaskId}
+            todayFocusMinutes={stats.today_focus_minutes ?? 0}
+            onSessionComplete={(taskId, minutes) => logFocusSession(taskId, minutes)}
+            isSaving={isLoggingFocus}
+          />
+
+          <section className="bg-white rounded-2xl border border-slate-200/80 p-6">
+            <div className="mb-4">
+              <h2 className="text-base font-bold text-slate-900">Nueva Tarea</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Define prioridad, pilar y fecha objetivo.
+              </p>
+            </div>
+            <TaskForm onCreate={addTask} />
+          </section>
+        </div>
+      </div>
+
+      {/* ZONE 3: HISTORICAL & ANALYTICAL VIEW */}
+      <ProductivityActivityChart
+        dailyActivity={stats.daily_activity ?? []}
+        currentStreak={streak}
+        todayFocusMinutes={stats.today_focus_minutes ?? 0}
+        totalFocusMinutes={stats.total_focus_minutes ?? 0}
+      />
+    </div>
+  );
 }

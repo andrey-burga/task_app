@@ -13,7 +13,7 @@ export default function ProfileSetupPage() {
   const [weight, setWeight] = useState<number | "">("");
   const [height, setHeight] = useState<number | "">("");
   const [sex, setSex] = useState<string>("male");
-  const [activityLevel, setActivityLevel] = useState<string>("sedentary");
+  const [activityLevel, setActivityLevel] = useState<string>("sedentario");
   const [goal, setGoal] = useState<string>("maintenance");
 
   async function handleSubmit(e: React.FormEvent) {
@@ -41,8 +41,8 @@ export default function ProfileSetupPage() {
       // 1. Enviamos los datos físicos al backend (este calculará los macros)
       await saveUserProfile(profileData);
 
-      // 2. Con las metas guardadas, mandamos al usuario a la app principal
-      navigate("/tasks");
+      // 2. Con las metas guardadas, mandamos al usuario al Centro de Control
+      navigate("/dashboard");
     } catch (err: unknown) {
       console.error(err);
       const errorObj = err as { response?: { data?: { detail?: string } }; message?: string };

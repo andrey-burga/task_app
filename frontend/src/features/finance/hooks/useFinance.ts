@@ -1,0 +1,149 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import { financeService } from "../services/financeService";
+
+export function useFinance() {
+  const queryClient = useQueryClient();
+
+  const invalidateFinance = () => {
+    queryClient.invalidateQueries({ queryKey: ["finance"] });
+  };
+
+  const accountsQuery = useQuery({
+    queryKey: ["finance", "accounts"],
+    queryFn: financeService.getAccounts,
+  });
+
+  const summaryQuery = useQuery({
+    queryKey: ["finance", "summary"],
+    queryFn: () => financeService.getMonthlySummary(),
+  });
+
+  const transactionsQuery = useQuery({
+    queryKey: ["finance", "transactions"],
+    queryFn: () => financeService.getTransactions(),
+  });
+
+  const installmentsQuery = useQuery({
+    queryKey: ["finance", "installments"],
+    queryFn: financeService.getInstallments,
+  });
+
+  const projectionsQuery = useQuery({
+    queryKey: ["finance", "projections"],
+    queryFn: financeService.getInstallmentProjections,
+  });
+
+  const createAccountMutation = useMutation({
+    mutationFn: financeService.createAccount,
+    onSuccess: () => {
+      invalidateFinance();
+      toast.success("Cuenta creada correctamente.");
+    },
+    onError: () => {
+      toast.error("No se pudo crear la cuenta.");
+    },
+  });
+
+  const deleteAccountMutation = useMutation({
+    mutationFn: financeService.deleteAccount,
+    onSuccess: () => {
+      invalidateFinance();
+      toast.success("Cuenta eliminada.");
+    },
+    onError: () => {
+      toast.error("No se pudo eliminar la cuenta.");
+    },
+  });
+
+  const createTransactionMutation = useMutation({
+    mutationFn: financeService.createTransaction,
+    onSuccess: () => {
+      invalidateFinance();
+      toast.success("Movimiento registrado.");
+    },
+    onError: () => {
+      toast.error("Error al registrar el movimiento.");
+    },
+  });
+
+  const deleteTransactionMutation = useMutation({
+    mutationFn: financeService.deleteTransaction,
+    onSuccess: () => {
+      invalidateFinance();
+      toast.success("Movimiento eliminado y saldo ajustado.");
+    },
+    onError: () => {
+      toast.error("No se pudo eliminar el movimiento.");
+    },
+  });
+
+  const createInstallmentMutation = useMutation({
+    mutationFn: financeService.createInstallment,
+    onSuccess: () => {
+      invalidateFinance();
+      toast.success("Plan en cuotas registrado.");
+    },
+    onError: () => {
+      toast.error("No se pudo crear el plan de cuotas.");
+    },
+  });
+
+  const payInstallmentMutation = useMutation({
+    mutationFn: financeService.payInstallment,
+    onSuccess: () => {
+      invalidateFinance();
+      toast.success("Cuota marcada como pagada.");
+    },
+    onError: () => {
+      toast.error("No se pudo actualizar la cuota.");
+    },
+  });
+
+  const deleteInstallmentMutation = useMutation({
+    mutationFn: financeService.deleteInstallment,
+    onSuccess: () => {
+      invalidateFinance();
+      toast.success("Plan eliminado.");
+    },
+    onError: () => {
+      toast.error("No se pudo eliminar el plan.");
+    },
+  });
+
+  const accounts = accountsQuery.data ?? [];
+  const totalBalance = Number(
+    accounts.reduce((acc, item) => acc + item.balance, 0).toFixed(2)
+  );
+
+  return {
+    accounts,
+    totalBalance,
+    summary: summaryQuery.data ?? {
+      income: 0,
+      fixed_expenses: 0,
+      variable_expenses: 0,
+      spending_power: 0,
+    },
+    transactions: transactionsQuery.data ?? [],
+    installments: installmentsQuery.data ?? [],
+    projections: projectionsQuery.data ?? [],
+    loading:
+      accountsQuery.isLoading ||
+      summaryQuery.isLoading ||
+      transactionsQuery.isLoading ||
+      installmentsQuery.isLoading ||
+      projectionsQuery.isLoading,
+    createAccount: createAccountMutation.mutateAsync,
+    deleteAccount: deleteAccountMutation.mutateAsync,
+    createTransaction: createTransactionMutation.mutateAsync,
+    deleteTransaction: deleteTransactionMutation.mutateAsync,
+    createInstallment: createInstallmentMutation.mutateAsync,
+    payInstallment: payInstallmentMutation.mutateAsync,
+    deleteInstallment: deleteInstallmentMutation.mutateAsync,
+    isMutating:
+      createAccountMutation.isPending ||
+      createTransactionMutation.isPending ||
+      createInstallmentMutation.isPending,
+  };
+}

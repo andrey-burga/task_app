@@ -34,6 +34,15 @@ export interface Perimeters {
   hip?: number;
 }
 
+export interface SomatotypeDetails {
+  endomorphy: number;
+  mesomorphy: number;
+  ectomorphy: number;
+  somatochart_x: number;
+  somatochart_y: number;
+  classification: string;
+}
+
 export interface Assessment {
   id: number;
   measured_at?: string;
@@ -43,6 +52,7 @@ export interface Assessment {
   measurements?: Measurement;
   skinfolds?: Skinfolds;
   perimeters?: Perimeters;
+  somatotype_details?: SomatotypeDetails;
 }
 
 export interface AssessmentFull {

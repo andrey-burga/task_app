@@ -2,58 +2,79 @@ import { api } from "../../../api/client";
 import type { UserProfileResponse } from "../../../types/profile";
 import type { MealsResponse } from "../../../types/meal";
 
-/**
- * Función auxiliar para obtener las cabeceras con el Token JWT de forma dinámica.
- */
-const getAuthHeaders = () => {
-  const token = localStorage.getItem("access_token");
-  return {
-    headers: {
-      Authorization: token ? `Bearer ${token}` : "",
-      "Content-Type": "application/json",
-    },
-  };
-};
+export interface FoodCatalogItem {
+  id: number;
+  name: string;
+  calories_per_100g: number;
+  protein_per_100g: number;
+  carbs_per_100g: number;
+  fats_per_100g: number;
+}
+
+export interface FoodCatalogPayload {
+  name: string;
+  calories_per_100g: number;
+  protein_per_100g: number;
+  carbs_per_100g: number;
+  fats_per_100g: number;
+}
+
+export type UserRoleOption = "client" | "nutritionist" | "admin";
 
 export const adminService = {
-  /**
-   * GET /profile/all
-   * Obtiene todos los perfiles inscritos en el sistema (Ruta de Administrador).
-   */
   getAllProfiles: async (): Promise<UserProfileResponse[]> => {
-    const response = await api.get<UserProfileResponse[]>("/profile/all", getAuthHeaders());
+    const response = await api.get<UserProfileResponse[]>("/profile/all");
     return response.data;
   },
 
-  /**
-   * Obtiene el desglose diario de comidas de CUALQUIER usuario usando el endpoint espejo del Admin
-   */
   getUserMealsForAdmin: async (userId: number, date: string): Promise<MealsResponse> => {
     const response = await api.get<MealsResponse>("/meals/user-meals", {
-      ...getAuthHeaders(),
       params: {
         user_id: userId,
-        date: date
-      }
+        date,
+      },
     });
     return response.data;
   },
 
-  /**
-   * PATCH /{user_id}/status
-   * Actualiza el estado de un usuario (activo, inactivo, etc.)
-   */
-  updateUserStatus: async (userId: number, status: string): Promise<{ message: string; user: unknown }> => {
-    // 1. Pasamos el userId en la URL del endpoint
-    // 2. Enviamos el objeto con el campo 'status' como body (coincidiendo con UserStatusUpdate de FastAPI)
-    // 3. Pasamos los headers de autenticación como tercer argumento
-    const response = await api.patch<{ message: string; user: unknown }>(
-      `/users/${userId}/status`, 
-      { status: status }, 
-      getAuthHeaders()
+  updateUserStatus: async (
+    userId: number,
+    status: "active" | "inactive" | "suspended"
+  ): Promise<{ message: string; user: { id: number; status: string } }> => {
+    const response = await api.patch<{ message: string; user: { id: number; status: string } }>(
+      `/users/${userId}/status`,
+      { status }
     );
-    
-    console.log(response.data);
     return response.data;
-  }
+  },
+
+  updateUserRole: async (
+    userId: number,
+    role: UserRoleOption
+  ): Promise<{ id: number; role: UserRoleOption }> => {
+    const response = await api.patch<{ id: number; role: UserRoleOption }>(
+      `/users/${userId}`,
+      { role }
+    );
+    return response.data;
+  },
+
+  getAllFoods: async (): Promise<FoodCatalogItem[]> => {
+    const response = await api.get<FoodCatalogItem[]>("/foods/");
+    return response.data;
+  },
+
+  createFood: async (payload: FoodCatalogPayload): Promise<FoodCatalogItem> => {
+    const response = await api.post<FoodCatalogItem>("/foods/", payload);
+    return response.data;
+  },
+
+  updateFood: async (foodId: number, payload: FoodCatalogPayload): Promise<FoodCatalogItem> => {
+    const response = await api.put<FoodCatalogItem>(`/foods/${foodId}`, payload);
+    return response.data;
+  },
+
+  deleteFood: async (foodId: number): Promise<void> => {
+    await api.delete(`/foods/${foodId}`);
+  },
 };

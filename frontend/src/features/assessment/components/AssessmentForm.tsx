@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import MeasurementsTab from './MeasurementsTab';
 import SkinfoldsTab from './SkinfoldsTab';
 import PerimetersTab from './PerimetersTab';
@@ -155,10 +156,11 @@ export const AssessmentForm: React.FC<AssessmentFormProps> = ({
       }
 
       setShowProfileModal(false);
+      toast.success("Perfil del paciente actualizado");
       if (onProfileUpdated) onProfileUpdated();
     } catch (error) {
       console.error("Error al guardar perfil:", error);
-      alert("No se pudo guardar la información del perfil.");
+      toast.error("No se pudo guardar la información del perfil.");
     } finally {
       setProfileLoading(false);
     }
@@ -227,7 +229,7 @@ export const AssessmentForm: React.FC<AssessmentFormProps> = ({
           ? detailData
           : err.message;
 
-      alert(detailMessage || "Hubo un error al guardar la evaluación.");
+      toast.error(detailMessage || "Hubo un error al guardar la evaluación.");
     }
   };
 
@@ -259,15 +261,14 @@ export const AssessmentForm: React.FC<AssessmentFormProps> = ({
   const hasProfile = Boolean(currentProfile?.age || currentProfile?.sex);
 
   return (
-    <div className="w-full max-w-5xl mx-auto bg-white shadow-xl rounded-2xl overflow-hidden border border-gray-100 flex flex-col">
+    <div className="w-full bg-white rounded-2xl overflow-hidden border border-slate-200/80 flex flex-col">
 
       {/* HEADER DE CONTEXTO DEL PACIENTE CON INTEGRACIÓN DE PERFIL */}
-      <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-teal-700 px-6 md:px-8 py-5 text-white flex flex-col gap-4 shadow-sm">
+      <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-teal-700 px-6 py-5 text-white flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="space-y-1.5 w-full sm:w-auto">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] sm:text-xs uppercase tracking-wider font-bold bg-emerald-950/40 text-emerald-100 px-3 py-1 rounded-full border border-emerald-500/20 shadow-2xs flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span className="text-[11px] uppercase tracking-wider font-bold bg-emerald-950/40 text-emerald-100 px-3 py-1 rounded-lg border border-emerald-500/20 inline-flex items-center">
                 Evaluación Antropométrica Profesional (ISAK)
               </span>
               {loadingHistory ? (
@@ -423,8 +424,8 @@ export const AssessmentForm: React.FC<AssessmentFormProps> = ({
         </div>
       )}
 
-      {/* PESTAÑAS (TABS) MODERNAS TIPO PÍLDORA */}
-      <div className="bg-gray-50/80 px-6 py-3.5 border-b border-gray-200 overflow-x-auto scrollbar-none">
+      {/* PESTAÑAS (TABS) */}
+      <div className="bg-slate-50/70 px-6 py-3.5 border-b border-slate-200/80 overflow-x-auto scrollbar-none">
         <div className="flex items-center gap-2 min-w-max">
           {visibleTabs.map((tab, idx) => {
             const isActive = activeTab === tab.id;
@@ -433,10 +434,10 @@ export const AssessmentForm: React.FC<AssessmentFormProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs md:text-sm font-semibold transition-all duration-200 ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25 scale-[1.02]'
-                    : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200/80 hover:border-gray-300'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80 hover:border-slate-300'
                 }`}
               >
                 <span className="opacity-90">{tab.icon}</span>

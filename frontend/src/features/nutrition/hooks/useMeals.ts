@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import toast from "react-hot-toast"
 import { api } from "../../../api/client"
 
 export interface FoodItemInput {
@@ -25,7 +26,7 @@ export interface Macros {
 
 export interface ConsumedFood {
     id: number
-    food_id: number // <-- Agrégala aquí
+    food_id: number
     food_name: string
     grams: number
     calories: number
@@ -70,7 +71,7 @@ const updateMealApi = async ({ mealEntryId, grams }: UpdateMealInput) => {
 export function useMeals(selectedDate: string) {
     const queryClient = useQueryClient()
 
-    const { data, isLoading } = useQuery({
+    const { data, isLoading, isError, refetch } = useQuery({
         queryKey: ["meals", selectedDate],
         queryFn: () => fetchMealsApi(selectedDate)
     })
@@ -79,6 +80,10 @@ export function useMeals(selectedDate: string) {
         mutationFn: (input: NewMealInput) => createMealApi({ input, date: selectedDate }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["meals", selectedDate] })
+            toast.success("Alimentos registrados en tu día")
+        },
+        onError: () => {
+            toast.error("No se pudieron guardar los alimentos")
         }
     })
 
@@ -86,6 +91,10 @@ export function useMeals(selectedDate: string) {
         mutationFn: deleteMealApi,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["meals", selectedDate] })
+            toast.success("Alimento eliminado del registro")
+        },
+        onError: () => {
+            toast.error("No se pudo eliminar el alimento")
         }
     })
 
@@ -93,6 +102,10 @@ export function useMeals(selectedDate: string) {
         mutationFn: updateMealApi,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["meals", selectedDate] })
+            toast.success("Porción actualizada")
+        },
+        onError: () => {
+            toast.error("Error al actualizar la porción")
         }
     })
 
@@ -101,13 +114,11 @@ export function useMeals(selectedDate: string) {
         mealsByType: data?.meals ?? {},
         stats: data?.day_total_macros ?? { calories: 0, protein: 0, carbs: 0, fats: 0 },
         loading: isLoading,
-        
-        // Acciones
+        isError,
+        refetch,
         addMeal: addMutation.mutate,
         deleteMeal: deleteMutation.mutate,
         updateMeal: updateMutation.mutate,
-        
-        // Estados de carga
         isAdding: addMutation.isPending,
         isDeleting: deleteMutation.isPending,
         isUpdating: updateMutation.isPending

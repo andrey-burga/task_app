@@ -1,79 +1,144 @@
-import { useState } from "react"
-import { useAuth } from "../../../context/AuthContext"
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { LogIn, Sparkles } from "lucide-react";
+import { useAuth } from "../../../context/AuthContext";
+
+const DEMO_ACCOUNTS = [
+  { label: "Cliente Demo", email: "cliente@kawsay.app", role: "Usuario" },
+  { label: "Nutricionista ISAK", email: "nutri@kawsay.app", role: "Clínico" },
+  { label: "Admin", email: "admin@kawsay.app", role: "Sistema" },
+];
 
 export default function LoginPage() {
-    const [email, setEmail] = useState("")
-    const [password, setPassword] = useState("")
-    const [error, setError] = useState<string | null>(null)
-    const [loading, setLoading] = useState(false)
-    const { login } = useAuth() 
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
 
-    async function handleSubmit(e: React.FormEvent) {
-        e.preventDefault()
-        setError(null)
-        setLoading(true)
-
-        try {
-            // El contexto ahora maneja el inicio, la carga del usuario y la redirección inteligente
-            await login(email, password)
-        } catch (err) {
-            console.error(err)
-            setError("Credenciales incorrectas o error en el servidor.")
-        } finally {
-            setLoading(false)
-        }
+  async function executeLogin(targetEmail: string, targetPassword: string) {
+    setError(null);
+    setLoading(true);
+    try {
+      await login(targetEmail.trim(), targetPassword);
+    } catch {
+      setError("Credenciales incorrectas o error al conectar con el servidor.");
+    } finally {
+      setLoading(false);
     }
+  }
 
-    return (
-        <div className="min-h-screen flex justify-center items-center bg-gray-50 px-4">
-            <form
-                onSubmit={handleSubmit}
-                className="flex flex-col gap-4 w-full max-w-sm bg-white p-8 rounded-2xl shadow-sm border border-gray-100"
-            >
-                <div className="text-center mb-2">
-                    <h2 className="text-2xl font-bold text-gray-800">¡Hola de nuevo!</h2>
-                    <p className="text-sm text-gray-500 mt-1">Ingresa a tu cuenta de tareas</p>
-                </div>
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await executeLogin(email, password);
+  }
 
-                {/* Mensaje de Error en caso de que falle */}
-                {error && (
-                    <div className="p-3 text-sm text-red-600 bg-red-50 rounded-lg font-medium">
-                        {error}
-                    </div>
-                )}
+  async function handleDemoLogin(demoEmail: string) {
+    setEmail(demoEmail);
+    setPassword("123456");
+    await executeLogin(demoEmail, "123456");
+  }
 
-                <div className="flex flex-col gap-1">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wider">Email</label>
-                    <input
-                        type="email"
-                        className="border border-gray-300 rounded-lg p-2.5 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
-                        placeholder="correo@ejemplo.com"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                    />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wider">Contraseña</label>
-                    <input
-                        type="password"
-                        className="border border-gray-300 rounded-lg p-2.5 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
-                        placeholder="••••••••"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                    />
-                </div>
-
-                <button
-                    type="submit"
-                    disabled={loading}
-                    className="mt-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium p-2.5 rounded-lg transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    {loading ? "Iniciando sesión..." : "Iniciar Sesión"}
-                </button>
-            </form>
+  return (
+    <div className="min-h-screen flex justify-center items-center bg-slate-50 px-4 py-12">
+      <div className="w-full max-w-md bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
+        <div className="text-center mb-6">
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto mb-3 border border-emerald-200">
+            <LogIn className="w-5 h-5" />
+          </div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
+            Kawsay
+          </p>
+          <h1 className="text-2xl font-bold text-slate-900 mt-1">Inicia sesión</h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Accede a tu centro de comando personal o portal clínico.
+          </p>
         </div>
-    )
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          {error && (
+            <div className="p-3 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg font-medium">
+              {error}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="login-email"
+              className="text-xs font-semibold text-slate-700 uppercase tracking-wider"
+            >
+              Correo electrónico
+            </label>
+            <input
+              id="login-email"
+              type="email"
+              autoComplete="email"
+              className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+              placeholder="correo@ejemplo.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="login-password"
+              className="text-xs font-semibold text-slate-700 uppercase tracking-wider"
+            >
+              Contraseña
+            </label>
+            <input
+              id="login-password"
+              type="password"
+              autoComplete="current-password"
+              className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="mt-1 bg-slate-900 hover:bg-slate-800 text-white font-semibold h-11 rounded-lg transition shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm whitespace-nowrap"
+          >
+            {loading ? "Iniciando sesión..." : "Entrar a mi cuenta"}
+          </button>
+        </form>
+
+        <div className="mt-6 pt-5 border-t border-slate-100">
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Acceso rápido a cuentas demo</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {DEMO_ACCOUNTS.map((demo) => (
+              <button
+                key={demo.email}
+                type="button"
+                disabled={loading}
+                onClick={() => handleDemoLogin(demo.email)}
+                className="flex flex-col items-start p-2.5 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 text-left transition cursor-pointer disabled:opacity-50"
+              >
+                <span className="text-xs font-semibold text-slate-900 leading-tight">
+                  {demo.label}
+                </span>
+                <span className="text-[11px] text-slate-500 mt-0.5">{demo.role}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <p className="text-sm text-center text-slate-600 mt-5">
+          ¿Aún no tienes cuenta?{" "}
+          <Link to="/register" className="text-emerald-700 font-semibold hover:underline">
+            Regístrate gratis
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
 }

@@ -1,302 +1,658 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Outlet, NavLink, Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  LayoutDashboard,
+  CheckSquare,
+  Utensils,
+  Activity,
+  Wallet,
+  Stethoscope,
+  Shield,
+  PanelLeftClose,
+  PanelLeftOpen,
+  LogOut,
+  User as UserIcon,
+  Menu,
+  X,
+  Plus,
+  ChevronRight,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import Logo from "../assets/Logo1.png";
 
+interface NavItem {
+  name: string;
+  shortName: string;
+  href: string;
+  icon: React.ReactNode;
+}
+
+const ROUTE_META: Array<{
+  prefix: string;
+  title: string;
+  subtitle: string;
+  cta?: { label: string; to: string };
+}> = [
+  {
+    prefix: "/dashboard",
+    title: "Centro de Control",
+    subtitle: "Resumen diario de productividad, nutrición ISAK y finanzas",
+    cta: { label: "Nueva tarea", to: "/tasks" },
+  },
+  {
+    prefix: "/tasks",
+    title: "Tareas y Enfoque",
+    subtitle: "Prioridades operativas, sesiones Pomodoro y consistencia",
+    cta: { label: "Registrar comida", to: "/nutrition" },
+  },
+  {
+    prefix: "/nutrition",
+    title: "Nutrición Diaria",
+    subtitle: "Control calórico, macronutrientes y Copiloto IA",
+    cta: { label: "Ver mi ISAK", to: "/body-composition" },
+  },
+  {
+    prefix: "/body-composition",
+    title: "Composición Corporal ISAK",
+    subtitle: "Somatocarta Heath-Carter, recomposición y reportes PDF",
+    cta: { label: "Registrar comida", to: "/nutrition" },
+  },
+  {
+    prefix: "/finance",
+    title: "Finanzas Personales",
+    subtitle: "Cuentas, flujo mensual y proyección de cuotas",
+    cta: { label: "Ir al resumen", to: "/dashboard" },
+  },
+  {
+    prefix: "/profile-setup",
+    title: "Configuración Inicial",
+    subtitle: "Define tus datos biométricos y objetivos nutricionales",
+  },
+  {
+    prefix: "/profile",
+    title: "Mi Perfil y Respaldo",
+    subtitle: "Preferencias de cuenta, metas, seguridad y exportación JSON",
+    cta: { label: "Volver al resumen", to: "/dashboard" },
+  },
+];
+
+const ROLE_LABELS: Record<string, string> = {
+  client: "Cliente",
+  nutritionist: "Nutricionista",
+  admin: "Administrador",
+};
+
 const MainLayout: React.FC = () => {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
   const { logout, user } = useAuth();
   const isAuthenticated = !!user;
+  const userRole = user?.role || "client";
+  const isNutritionist = userRole === "nutritionist" || Boolean(user?.isNutritionist);
+  const isAdmin = userRole === "admin";
+  const displayName = user?.username || (user?.name as string) || "Mi Cuenta";
+  const initials = displayName.substring(0, 2).toUpperCase();
+  const roleLabel = ROLE_LABELS[userRole] || "Cliente";
 
-  // 🛡️ Validar si el usuario actual es un nutricionista
-  const isNutritionist = (user)?.role === 'nutritionist' || (user)?.isNutritionist; 
-  console.log(user?.role)
-  // Track the previous pathname to reset menus during render if the path changed
   const [prevPathname, setPrevPathname] = useState(location.pathname);
   if (location.pathname !== prevPathname) {
     setPrevPathname(location.pathname);
-    setIsMobileMenuOpen(false);
-    setIsUserDropdownOpen(false);
+    setMobileDrawerOpen(false);
   }
 
-  const navigationItems = [
-    { name: "Products", href: "/products" },
-    { name: "Dashboard", href: "/dashboard" },
-    { name: "Nutrición", href: "/nutrition" },
-    { name: "Tareas", href: "/tasks" },
-  ];
+  const formattedToday = useMemo(() => {
+    const formatted = new Intl.DateTimeFormat("es-ES", {
+      weekday: "long",
+      day: "numeric",
+      month: "short",
+    }).format(new Date());
+    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+  }, []);
 
-  return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-gray-800 relative overflow-x-hidden selection:bg-indigo-500 selection:text-white">
-      <div className="absolute top-0 left-1/4 w-96 h-96 bg-indigo-200/30 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-20 right-1/4 w-96 h-96 bg-purple-200/20 rounded-full blur-3xl pointer-events-none" />
+  const currentMeta = useMemo(() => {
+    const matched = ROUTE_META.find((item) => location.pathname.startsWith(item.prefix));
+    return (
+      matched ?? {
+        title: "Kawsay",
+        subtitle: "Sistema operativo personal y clínico",
+        cta: { label: "Resumen", to: "/dashboard" },
+      }
+    );
+  }, [location.pathname]);
 
-      {/* NAVBAR */}
-      <header className="sticky top-5 z-50 px-4 md:px-8 max-w-7xl w-full mx-auto">
-        <nav
-          className="
-            flex items-center justify-between
-            rounded-full
-            px-6 py-2.5
-            bg-white/70 backdrop-blur-md 
-            border border-white/50 
-            shadow-[0_8px_30px_rgb(0,0,0,0.04)]
-          "
-        >
-          {/* LOGO */}
-          <Link to="/" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
-            <img src={Logo} alt="AWD" className="h-10 w-auto object-contain" />
-          </Link>
+  const primaryNav: NavItem[] = useMemo(
+    () => [
+      {
+        name: "Resumen",
+        shortName: "Inicio",
+        href: "/dashboard",
+        icon: <LayoutDashboard className="w-[18px] h-[18px] shrink-0" />,
+      },
+      {
+        name: "Tareas y Enfoque",
+        shortName: "Tareas",
+        href: "/tasks",
+        icon: <CheckSquare className="w-[18px] h-[18px] shrink-0" />,
+      },
+      {
+        name: "Nutrición",
+        shortName: "Nutrición",
+        href: "/nutrition",
+        icon: <Utensils className="w-[18px] h-[18px] shrink-0" />,
+      },
+      {
+        name: "Mi Cuerpo ISAK",
+        shortName: "ISAK",
+        href: "/body-composition",
+        icon: <Activity className="w-[18px] h-[18px] shrink-0" />,
+      },
+      {
+        name: "Finanzas",
+        shortName: "Finanzas",
+        href: "/finance",
+        icon: <Wallet className="w-[18px] h-[18px] shrink-0" />,
+      },
+    ],
+    []
+  );
 
-          {/* DESKTOP MENU */}
-          <div className="hidden md:flex items-center gap-1 bg-gray-50/50 p-1 rounded-full border border-gray-100">
-            {navigationItems.map((item) => (
-              <NavLink
-                key={item.name}
-                to={item.href}
-                className={({ isActive }) =>
-                  `px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
-                    isActive
-                      ? "bg-white text-indigo-600 shadow-sm"
-                      : "text-gray-600 hover:text-gray-900 hover:bg-gray-100/50"
-                  }`
-                }
+  // PUBLIC LAYOUT (Landing Page, Login, Register)
+  if (!isAuthenticated) {
+    const isLanding = location.pathname === "/";
+
+    return (
+      <div className="min-h-screen flex flex-col bg-slate-50/70 text-slate-900">
+        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+            {/* Zone 1: Brand Wordmark */}
+            <Link to="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
+              <img src={Logo} alt="Kawsay" className="h-7 w-auto object-contain" />
+              <span className="text-lg font-bold tracking-tight text-slate-900">Kawsay</span>
+            </Link>
+
+            {/* Zone 2: Concise Nav Links */}
+            <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
+              {isLanding ? (
+                <>
+                  <a href="#ecosistema" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
+                    Ecosistema
+                  </a>
+                  <a href="#perfiles" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
+                    Perfiles
+                  </a>
+                  <a href="#simulador" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
+                    Simulador
+                  </a>
+                  <a href="#preguntas" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
+                    Preguntas
+                  </a>
+                </>
+              ) : (
+                <>
+                  <Link to="/" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
+                    Inicio
+                  </Link>
+                  <Link to="/login" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
+                    Demo en vivo
+                  </Link>
+                </>
+              )}
+            </nav>
+
+            {/* Zone 3: Actions */}
+            <div className="hidden md:flex items-center gap-3 shrink-0">
+              <Link
+                to="/login"
+                className="text-sm font-semibold text-slate-600 hover:text-slate-900 px-3 py-2 rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
-                {item.name}
-              </NavLink>
-            ))}
+                Ingresar
+              </Link>
+              <Link
+                to="/register"
+                className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors whitespace-nowrap shrink-0"
+              >
+                Comenzar gratis
+              </Link>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen((v) => !v)}
+              className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
+              aria-label="Abrir o cerrar menú"
+            >
+              {mobileDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </div>
 
-          {/* ACTIONS DESKTOP */}
-          <div className="hidden md:flex items-center gap-3">
-            
-            {isAuthenticated && isNutritionist && (
-              <div className="flex items-center space-x-2 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
-                <span className="text-xs font-semibold text-emerald-800">Panel Profesional</span>
-                <button
-                  type="button"
-                  onClick={() => navigate('/nutritionist/dashboard')}
-                  title="Cambiar al panel de nutricionista"
-                  className="w-11 h-6 bg-emerald-600 rounded-full p-1 transition-colors duration-300 relative focus:outline-none shadow-sm cursor-pointer"
-                >
-                  <div className="bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-300 translate-x-5" />
-                </button>
-              </div>
-            )}
-
-            {isAuthenticated ? (
-              <div className="relative">
-                <button
-                  onClick={() => setIsUserDropdownOpen(!isUserDropdownOpen)}
-                  className="flex items-center gap-2 p-1.5 pr-3 rounded-full hover:bg-gray-100/80 transition"
-                >
-                  <div className="w-8 h-8 rounded-full overflow-hidden bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white text-xs font-bold shadow-sm">
-                    {user?.avatar_url ? (
-                      <img
-                        src={user.avatar_url as string}
-                        alt={(user?.name as string) || "Avatar"}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      (((user?.name as string) || "").substring(0, 2).toUpperCase() || "U")
-                    )}
-                  </div>
-
-                  <span className="text-sm font-medium text-gray-700">{(user?.name as string) || "Mi Cuenta"}</span>
-                  <svg
-                    className={`w-4 h-4 text-gray-400 transition-transform ${
-                      isUserDropdownOpen ? "rotate-180" : ""
-                    }`}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    viewBox="0 0 24 24"
+          {mobileDrawerOpen && (
+            <div className="md:hidden border-t border-slate-200/80 bg-white px-4 py-4 space-y-2">
+              <Link
+                to="/"
+                className="block px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Inicio
+              </Link>
+              {isLanding && (
+                <>
+                  <a
+                    href="#ecosistema"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    className="block px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-
-                {isUserDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-2xl p-2 shadow-xl border border-gray-100 flex flex-col gap-1">
-                    <div className="px-3 py-2 text-xs text-gray-400 font-medium">Conectado como {user?.email as string}</div>
-                    <Link to="/profile" className="px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-xl transition">
-                      Mi Perfil
-                    </Link>
-                    <hr className="border-gray-100 my-1" />
-                    <button
-                      onClick={logout}
-                      className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-xl transition font-medium"
-                    >
-                      Cerrar sesión
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <>
-                <Link to="/login" className="text-sm font-medium text-gray-600 hover:text-gray-900 px-4 py-2 transition">
+                    Ecosistema
+                  </a>
+                  <a
+                    href="#perfiles"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    className="block px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Perfiles
+                  </a>
+                  <a
+                    href="#simulador"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    className="block px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Simulador
+                  </a>
+                </>
+              )}
+              <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
+                <Link
+                  to="/login"
+                  className="py-2.5 text-center rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
                   Ingresar
                 </Link>
                 <Link
                   to="/register"
-                  className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 shadow-sm shadow-indigo-200 active:scale-95 transition-all"
+                  className="py-2.5 text-center rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700"
                 >
-                  Empieza ahora
+                  Comenzar gratis
                 </Link>
-              </>
-            )}
-          </div>
-
-          {/* MOBILE BUTTON */}
-          <button
-            type="button"
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="md:hidden p-2 rounded-full hover:bg-gray-100 transition"
-            aria-label="Toggle menu"
-          >
-            <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              {isMobileMenuOpen ? (
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-              )}
-            </svg>
-          </button>
-        </nav>
-
-        {/* MOBILE MENU */}
-        <div
-          className={`
-            absolute left-4 right-4 top-20
-            md:hidden
-            transition-all duration-300 transform
-            ${isMobileMenuOpen ? "opacity-100 visible translate-y-0" : "opacity-0 invisible -translate-y-3"}
-          `}
-        >
-          <div className="rounded-3xl bg-white/95 backdrop-blur-md border border-gray-100 shadow-xl p-5 flex flex-col gap-2">
-            
-            {isAuthenticated && isNutritionist && (
-              <div className="flex items-center justify-between bg-emerald-50 px-4 py-2.5 rounded-xl border border-emerald-200 mb-2">
-                <span className="text-xs font-semibold text-emerald-800">Panel Profesional</span>
-                <button
-                  type="button"
-                  onClick={() => navigate('/nutritionist/dashboard')}
-                  className="w-11 h-6 bg-emerald-600 rounded-full p-1 transition-colors duration-300 relative focus:outline-none shadow-sm cursor-pointer"
-                >
-                  <div className="bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-300 translate-x-5" />
-                </button>
               </div>
-            )}
+            </div>
+          )}
+        </header>
 
-            {navigationItems.map((item) => (
+        <main className="flex-1">
+          {isLanding ? (
+            <Outlet />
+          ) : (
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+              <Outlet />
+            </div>
+          )}
+        </main>
+
+        <footer className="mt-auto border-t border-slate-200/80 bg-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2.5">
+                <img src={Logo} alt="Kawsay" className="h-6 w-auto object-contain" />
+                <span className="text-base font-bold text-slate-900">Kawsay</span>
+              </div>
+              <p className="text-xs text-slate-500">
+                Sistema operativo personal de productividad, antropometría ISAK y finanzas.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-6 text-xs font-medium text-slate-600">
+              <Link className="hover:text-slate-900 transition-colors" to="/">
+                Inicio
+              </Link>
+              <Link className="hover:text-slate-900 transition-colors" to="/login">
+                Demo en vivo
+              </Link>
+              <Link className="hover:text-slate-900 transition-colors" to="/register">
+                Crear cuenta
+              </Link>
+            </div>
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
+  // AUTHENTICATED APP SHELL (Unified Design System)
+  return (
+    <div className="min-h-screen flex bg-slate-50/70 text-slate-900">
+      {/* DESKTOP SIDEBAR */}
+      <aside
+        className={`hidden lg:flex flex-col sticky top-0 h-screen bg-white border-r border-slate-200/80 transition-[width] duration-200 shrink-0 ${
+          sidebarCollapsed ? "w-[76px]" : "w-64"
+        }`}
+      >
+        {/* Brand + Collapse */}
+        <div className="h-16 px-4 border-b border-slate-200/80 flex items-center justify-between gap-2">
+          <Link
+            to="/dashboard"
+            className={`flex items-center gap-2.5 min-w-0 ${sidebarCollapsed ? "mx-auto" : ""}`}
+          >
+            <img src={Logo} alt="Kawsay" className="h-7 w-7 object-contain shrink-0" />
+            {!sidebarCollapsed && (
+              <span className="text-lg font-bold tracking-tight text-slate-900 truncate">
+                Kawsay
+              </span>
+            )}
+          </Link>
+
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(true)}
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              title="Contraer menú"
+              aria-label="Contraer menú lateral"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {sidebarCollapsed && (
+          <div className="px-3 pt-3 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              title="Expandir menú"
+              aria-label="Expandir menú lateral"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Navigation Groups */}
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+          <div className="space-y-1">
+            {!sidebarCollapsed && (
+              <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Espacio Personal
+              </p>
+            )}
+            {primaryNav.map((item) => (
               <NavLink
-                key={item.name}
+                key={item.href}
                 to={item.href}
+                title={sidebarCollapsed ? item.name : undefined}
                 className={({ isActive }) =>
-                  `px-4 py-2.5 rounded-xl text-base font-medium transition-colors ${
-                    isActive ? "bg-indigo-50 text-indigo-600" : "text-gray-600 hover:bg-gray-50"
+                  `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
+                    sidebarCollapsed ? "justify-center" : ""
+                  } ${
+                    isActive
+                      ? "bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200/70"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 border border-transparent"
                   }`
                 }
               >
-                {item.name}
+                {item.icon}
+                {!sidebarCollapsed && <span className="truncate">{item.name}</span>}
               </NavLink>
             ))}
+          </div>
 
-            <hr className="border-gray-100 my-2" />
+          {(isNutritionist || isAdmin) && (
+            <div className="space-y-1 pt-2 border-t border-slate-100">
+              {!sidebarCollapsed && (
+                <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Portales de Rol
+                </p>
+              )}
+              {isNutritionist && (
+                <button
+                  type="button"
+                  onClick={() => navigate("/nutritionist/dashboard")}
+                  title={sidebarCollapsed ? "Portal Nutricionista" : undefined}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-teal-700 bg-teal-50/70 hover:bg-teal-100/70 border border-teal-200/70 transition-colors cursor-pointer whitespace-nowrap ${
+                    sidebarCollapsed ? "justify-center" : ""
+                  }`}
+                >
+                  <Stethoscope className="w-[18px] h-[18px] shrink-0" />
+                  {!sidebarCollapsed && <span>Portal Nutricionista</span>}
+                </button>
+              )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => navigate("/admin")}
+                  title={sidebarCollapsed ? "Administración" : undefined}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-800 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap ${
+                    sidebarCollapsed ? "justify-center" : ""
+                  }`}
+                >
+                  <Shield className="w-[18px] h-[18px] shrink-0" />
+                  {!sidebarCollapsed && <span>Administración</span>}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
 
-            {isAuthenticated ? (
-              <button
-                onClick={logout}
-                className="w-full py-2.5 text-center rounded-xl bg-red-50 text-sm font-semibold text-red-600 hover:bg-red-100 transition"
-              >
-                Cerrar sesión
-              </button>
-            ) : (
-              <div className="grid grid-cols-2 gap-3 mt-1">
-                <Link to="/login" className="py-2.5 text-center rounded-xl border border-gray-200 text-sm font-medium hover:bg-gray-50 transition">
-                  Ingresar
-                </Link>
-                <Link to="/register" className="py-2.5 text-center rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition">
-                  Registrarse
-                </Link>
+        {/* Bottom User Profile & Role Badge */}
+        <div className="p-3 border-t border-slate-200/80 bg-slate-50/60 space-y-2">
+          <Link
+            to="/profile"
+            title="Configuración de Perfil"
+            className={`flex items-center gap-3 p-2 rounded-xl hover:bg-white border border-transparent hover:border-slate-200/80 transition-colors ${
+              sidebarCollapsed ? "justify-center" : ""
+            }`}
+          >
+            <div className="w-9 h-9 rounded-xl overflow-hidden bg-emerald-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
+              {user?.avatar_url ? (
+                <img
+                  src={user.avatar_url}
+                  alt={displayName}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                initials
+              )}
+            </div>
+            {!sidebarCollapsed && (
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-slate-900 truncate">{displayName}</p>
+                <p className="text-xs text-slate-500 truncate">
+                  {roleLabel} · Mi perfil
+                </p>
               </div>
             )}
-          </div>
-        </div>
-      </header>
+            {!sidebarCollapsed && <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />}
+          </Link>
 
-      {/* CONTENT */}
-      <main className="flex-grow z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <Outlet />
+          <button
+            type="button"
+            onClick={logout}
+            title="Cerrar sesión"
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer ${
+              sidebarCollapsed ? "justify-center" : ""
+            }`}
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            {!sidebarCollapsed && <span>Cerrar sesión</span>}
+          </button>
         </div>
-      </main>
+      </aside>
 
-      {/* FOOTER */}
-      <footer className="mt-auto border-t border-gray-200/70 bg-gradient-to-b from-white to-slate-50">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-            <div className="lg:col-span-5">
-              <img src={Logo} alt="AWD" className="h-9 w-auto object-contain" />
-              <p className="mt-5 max-w-sm text-sm leading-7 text-gray-500">
-                Plataforma todo en uno para gestionar productos, nutrición y productividad desde un único lugar.
-              </p>
-              <div className="mt-8 flex flex-wrap gap-6 text-sm font-medium">
-                <Link className="text-gray-500 hover:text-gray-900 transition-colors" to="/">
-                  Inicio
-                </Link>
-                <Link className="text-gray-500 hover:text-gray-900 transition-colors" to="/dashboard">
-                  Dashboard
-                </Link>
-                <Link className="text-gray-500 hover:text-gray-900 transition-colors" to="/contact">
-                  Contacto
-                </Link>
-                <Link className="text-gray-500 hover:text-gray-900 transition-colors" to="/privacy">
-                  Privacidad
-                </Link>
+      {/* MAIN WORKSPACE COLUMN */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* TOP HEADER BAR */}
+        <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
+              aria-label="Abrir navegación"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">
+                  {currentMeta.title}
+                </h2>
+                <span className="hidden sm:inline text-xs text-slate-400">·</span>
+                <span className="hidden sm:inline text-xs font-medium text-slate-500 whitespace-nowrap">
+                  {formattedToday}
+                </span>
               </div>
-            </div>
-
-            <div className="lg:col-span-7 flex flex-col justify-center">
-              <span className="text-xs font-semibold uppercase tracking-[0.25em] text-indigo-600">
-                Mantente informado
-              </span>
-              <h3 className="mt-2 text-2xl font-bold text-gray-900">Recibe novedades de AWD.</h3>
-              <p className="mt-2 text-sm text-gray-500 max-w-md">
-                Publicamos nuevas funciones, mejoras y herramientas para ayudarte a trabajar más rápido.
+              <p className="hidden md:block text-xs text-slate-500 truncate">
+                {currentMeta.subtitle}
               </p>
-              <form onSubmit={(e) => e.preventDefault()} className="mt-6 flex flex-col sm:flex-row gap-3">
-                <input
-                  type="email"
-                  required
-                  placeholder="Correo electrónico"
-                  className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
-                />
-                <button
-                  type="submit"
-                  className="rounded-xl bg-gray-900 hover:bg-black text-white px-6 py-3 text-sm font-semibold transition"
-                >
-                  Suscribirme
-                </button>
-              </form>
             </div>
           </div>
 
-          <div className="mt-14 border-t border-gray-200 pt-6 flex flex-col md:flex-row justify-between items-center gap-4">
-            <p className="text-sm text-gray-400">© 2026 AWD · Todos los derechos reservados.</p>
-            <div className="flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50/60 px-4 py-1.5">
-              <span className="h-2 w-2 rounded-full bg-indigo-500 animate-pulse" />
-              <span className="text-xs font-medium text-indigo-700">
-                Proyecto en desarrollo • <strong className="font-semibold">25% completado</strong>
-              </span>
-            </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            {currentMeta.cta && (
+              <Link
+                to={currentMeta.cta.to}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{currentMeta.cta.label}</span>
+              </Link>
+            )}
+
+            <Link
+              to="/profile"
+              className="lg:hidden w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xs font-bold overflow-hidden"
+              title="Mi Perfil"
+            >
+              {user?.avatar_url ? (
+                <img src={user.avatar_url} alt={displayName} className="w-full h-full object-cover" />
+              ) : (
+                initials
+              )}
+            </Link>
           </div>
+        </header>
+
+        {/* WORKSPACE VIEWPORT */}
+        <main className="flex-1 pb-20 lg:pb-8">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+
+      {/* MOBILE SLIDE-OVER DRAWER */}
+      {mobileDrawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+            onClick={() => setMobileDrawerOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] bg-white h-full flex flex-col border-r border-slate-200 p-4 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <img src={Logo} alt="Kawsay" className="h-7 w-7 object-contain" />
+                <div>
+                  <p className="text-base font-bold text-slate-900 leading-none">Kawsay</p>
+                  <p className="text-xs text-slate-500 mt-0.5">{roleLabel}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(false)}
+                className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"
+                aria-label="Cerrar menú"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <nav className="flex-1 space-y-1">
+              {primaryNav.map((item) => (
+                <NavLink
+                  key={item.href}
+                  to={item.href}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium ${
+                      isActive
+                        ? "bg-emerald-50 text-emerald-700 font-semibold"
+                        : "text-slate-700 hover:bg-slate-50"
+                    }`
+                  }
+                >
+                  {item.icon}
+                  <span>{item.name}</span>
+                </NavLink>
+              ))}
+
+              {(isNutritionist || isAdmin) && (
+                <div className="pt-3 mt-3 border-t border-slate-100 space-y-1.5">
+                  {isNutritionist && (
+                    <button
+                      type="button"
+                      onClick={() => navigate("/nutritionist/dashboard")}
+                      className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-teal-50 text-teal-700"
+                    >
+                      <Stethoscope className="w-4 h-4" />
+                      <span>Portal Nutricionista</span>
+                    </button>
+                  )}
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => navigate("/admin")}
+                      className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 text-white"
+                    >
+                      <Shield className="w-4 h-4" />
+                      <span>Administración</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </nav>
+
+            <div className="pt-3 border-t border-slate-100 space-y-2">
+              <Link
+                to="/profile"
+                className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <UserIcon className="w-4 h-4 text-slate-400" />
+                <span>Mi Perfil ({displayName})</span>
+              </Link>
+              <button
+                type="button"
+                onClick={logout}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-rose-50 text-rose-600 text-sm font-semibold"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Cerrar sesión</span>
+              </button>
+            </div>
+          </aside>
         </div>
-      </footer>
+      )}
+
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      <nav
+        aria-label="Navegación móvil"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-white/95 backdrop-blur border-t border-slate-200/80 grid grid-cols-5 px-1"
+      >
+        {primaryNav.map((item) => (
+          <NavLink
+            key={item.href}
+            to={item.href}
+            className={({ isActive }) =>
+              `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                isActive ? "text-emerald-700 font-semibold" : "text-slate-500"
+              }`
+            }
+          >
+            {item.icon}
+            <span className="truncate max-w-full px-1">{item.shortName}</span>
+          </NavLink>
+        ))}
+      </nav>
     </div>
   );
 };
