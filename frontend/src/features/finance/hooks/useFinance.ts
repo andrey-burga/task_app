@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { getApiErrorMessage } from "../../../api/client";
 import { financeService } from "../services/financeService";
 
 export function useFinance() {
@@ -40,8 +41,8 @@ export function useFinance() {
       invalidateFinance();
       toast.success("Cuenta creada correctamente.");
     },
-    onError: () => {
-      toast.error("No se pudo crear la cuenta.");
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "No se pudo crear la cuenta."));
     },
   });
 
@@ -51,8 +52,8 @@ export function useFinance() {
       invalidateFinance();
       toast.success("Cuenta eliminada.");
     },
-    onError: () => {
-      toast.error("No se pudo eliminar la cuenta.");
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "No se pudo eliminar la cuenta."));
     },
   });
 
@@ -62,8 +63,8 @@ export function useFinance() {
       invalidateFinance();
       toast.success("Movimiento registrado.");
     },
-    onError: () => {
-      toast.error("Error al registrar el movimiento.");
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "Error al registrar el movimiento."));
     },
   });
 
@@ -73,8 +74,8 @@ export function useFinance() {
       invalidateFinance();
       toast.success("Movimiento eliminado y saldo ajustado.");
     },
-    onError: () => {
-      toast.error("No se pudo eliminar el movimiento.");
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "No se pudo eliminar el movimiento."));
     },
   });
 
@@ -84,8 +85,8 @@ export function useFinance() {
       invalidateFinance();
       toast.success("Plan en cuotas registrado.");
     },
-    onError: () => {
-      toast.error("No se pudo crear el plan de cuotas.");
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "No se pudo crear el plan de cuotas."));
     },
   });
 
@@ -95,8 +96,8 @@ export function useFinance() {
       invalidateFinance();
       toast.success("Cuota marcada como pagada.");
     },
-    onError: () => {
-      toast.error("No se pudo actualizar la cuota.");
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "No se pudo actualizar la cuota."));
     },
   });
 
@@ -106,8 +107,8 @@ export function useFinance() {
       invalidateFinance();
       toast.success("Plan eliminado.");
     },
-    onError: () => {
-      toast.error("No se pudo eliminar el plan.");
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "No se pudo eliminar el plan."));
     },
   });
 

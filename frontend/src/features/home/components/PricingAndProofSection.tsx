@@ -3,34 +3,34 @@ import { Check, ArrowRight } from "lucide-react";
 
 const TIERS = [
   {
-    name: "Personal Gratis",
+    name: "Plan Personal",
     audience: "Para personas y atletas individuales",
-    price: "$0",
-    cadence: "Uso completo inmediato",
+    price: "Gratis",
+    cadence: "Empieza en menos de 60 segundos",
     featured: false,
-    ctaLabel: "Crear cuenta gratis",
+    ctaLabel: "Crear mi cuenta gratis",
     ctaTo: "/register",
     features: [
       "Tareas diarias con prioridades y temporizador Pomodoro",
-      "Registro de comidas con metas personalizadas de macros",
-      "Copiloto IA para menús y planificación del día",
-      "Cuentas financieras, gastos fijos/variables y cuotas a 6 meses",
-      "Exportación completa de datos en formato JSON",
+      "Registro de comidas con metas personalizadas de calorías y macros",
+      "Copiloto IA para sugerir platos y organizar tu jornada",
+      "Control de cuentas, gastos fijos/variables y cuotas a 6 meses",
+      "Respaldo completo y descarga portátil de tu historial personal",
     ],
   },
   {
-    name: "Pro Clínico ISAK",
-    audience: "Para nutricionistas y seguimiento antropométrico",
-    price: "Demo Activa",
-    cadence: "Acceso directo con rol clínico",
+    name: "Consultorio Clínico ISAK",
+    audience: "Para nutricionistas y especialistas",
+    price: "Demo Guiada",
+    cadence: "Explora el flujo clínico completo",
     featured: true,
-    ctaLabel: "Explorar Demo Clínica",
+    ctaLabel: "Probar demo clínica",
     ctaTo: "/login",
     features: [
-      "Roster de pacientes con historial cronológico ISAK",
+      "Cartera de pacientes con historial cronológico de consultas",
       "Captura de pliegues, perímetros y diámetros Heath-Carter",
-      "Somatocarta SVG interactiva con trayectoria histórica",
-      "Gráfica de recomposición (peso, masa magra y masa grasa)",
+      "Somatocarta interactiva con evolución entre evaluaciones",
+      "Gráficas claras de recomposición (peso, masa magra y masa grasa)",
       "Generación instantánea de informes clínicos en PDF",
     ],
   },
@@ -41,10 +41,10 @@ export default function PricingAndProofSection() {
     <section className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <div className="max-w-2xl mb-10">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
-          Acceso y capacidades
+          Acceso simple y transparente
         </p>
         <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mt-1.5 text-balance">
-          Empieza sin fricción como usuario o prueba el flujo clínico ISAK
+          Crea tu espacio personal gratis o prueba el estudio clínico ISAK
         </h2>
       </div>
 

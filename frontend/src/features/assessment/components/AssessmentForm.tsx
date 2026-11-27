@@ -160,7 +160,8 @@ export const AssessmentForm: React.FC<AssessmentFormProps> = ({
       if (onProfileUpdated) onProfileUpdated();
     } catch (error) {
       console.error("Error al guardar perfil:", error);
-      toast.error("No se pudo guardar la información del perfil.");
+      const errObj = error as { response?: { data?: { detail?: string } } };
+      toast.error(errObj.response?.data?.detail || "No se pudo guardar la información del perfil.");
     } finally {
       setProfileLoading(false);
     }

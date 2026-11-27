@@ -1,7 +1,7 @@
 import { useState, useEffect, memo } from "react"
 import toast from "react-hot-toast"
 import { Plus, X } from "lucide-react"
-import { api } from "../../../api/client"
+import { api, getApiErrorMessage } from "../../../api/client"
 import { MacroPreview } from "./MacroPreview"
 
 interface Food {
@@ -194,8 +194,8 @@ const FoodSearchForm = memo(function FoodSearchForm({ onAddMeal, initialValues }
                 carbs_per_100g: "",
                 fats_per_100g: "",
             })
-        } catch {
-            toast.error("No se pudo crear el alimento personalizado.")
+        } catch (err) {
+            toast.error(getApiErrorMessage(err, "No se pudo crear el alimento personalizado."))
         } finally {
             setCreatingFood(false)
         }

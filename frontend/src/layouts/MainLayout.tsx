@@ -297,19 +297,28 @@ const MainLayout: React.FC = () => {
                 <span className="text-base font-bold text-slate-900">Kawsay</span>
               </div>
               <p className="text-xs text-slate-500">
-                Sistema operativo personal de productividad, antropometría ISAK y finanzas.
+                Bienestar físico, enfoque diario y claridad financiera en un solo lugar.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 text-xs font-medium text-slate-600">
-              <Link className="hover:text-slate-900 transition-colors" to="/">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-slate-600">
+              <Link className="hover:text-slate-900 transition-colors whitespace-nowrap" to="/">
                 Inicio
               </Link>
-              <Link className="hover:text-slate-900 transition-colors" to="/login">
+              <Link className="hover:text-slate-900 transition-colors whitespace-nowrap" to="/login">
                 Demo en vivo
               </Link>
-              <Link className="hover:text-slate-900 transition-colors" to="/register">
+              <Link className="hover:text-slate-900 transition-colors whitespace-nowrap" to="/register">
                 Crear cuenta
+              </Link>
+              <Link className="hover:text-slate-900 transition-colors whitespace-nowrap" to="/terminos">
+                Términos y condiciones
+              </Link>
+              <Link className="hover:text-slate-900 transition-colors whitespace-nowrap" to="/privacidad">
+                Privacidad y datos
+              </Link>
+              <Link className="hover:text-slate-900 transition-colors whitespace-nowrap" to="/cookies">
+                Cookies
               </Link>
             </div>
           </div>

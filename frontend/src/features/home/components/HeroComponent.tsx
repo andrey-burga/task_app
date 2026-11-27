@@ -24,16 +24,16 @@ export default function HeroComponent() {
         {/* Left Copy & Dual CTAs */}
         <div className="lg:col-span-6 space-y-6">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
-            Antropometría ISAK oficial · Copiloto IA · Control Financiero
+            Nutrición Inteligente · Enfoque Diario · Finanzas Claras
           </p>
 
           <h1 className="text-4xl sm:text-5xl lg:text-[3.25rem] font-bold tracking-tight text-slate-900 leading-[1.08] text-balance">
-            Tu energía, tu enfoque y tus finanzas en un solo sistema operativo personal
+            Domina tu energía física, tu enfoque diario y tus finanzas en un solo lugar
           </h1>
 
           <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-            Conecta tus bloques de trabajo Pomodoro con tu ingesta calórica, evaluaciones clínicas
-            ISAK con Somatocarta interactiva y flujo financiero en cuotas sin hojas sueltas.
+            Alinea tu alimentación con tu composición corporal real, protege tu concentración con
+            bloques Pomodoro sin agotamiento y toma el control tranquilo de tus gastos y cuotas.
           </p>
 
           <div className="flex flex-wrap items-center gap-3.5 pt-1">
@@ -41,7 +41,7 @@ export default function HeroComponent() {
               to="/register"
               className="inline-flex items-center justify-center gap-2 px-6 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
             >
-              <span>Comenzar gratis</span>
+              <span>Crear mi cuenta gratis</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
 
@@ -49,22 +49,28 @@ export default function HeroComponent() {
               to="/login"
               className="inline-flex items-center justify-center px-6 h-12 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
             >
-              Explorar Demo en Vivo
+              Probar demo interactiva
             </Link>
           </div>
 
-          <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-100 max-w-lg tabular-nums">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-slate-100 max-w-xl">
             <div>
-              <p className="text-xl font-bold text-slate-900">15 tablas</p>
-              <p className="text-xs text-slate-500">Persistencia PostgreSQL</p>
+              <p className="text-sm font-bold text-slate-900">Nutrición a medida</p>
+              <p className="text-xs text-slate-500 mt-0.5 leading-snug">
+                Personalizada a tu composición real
+              </p>
             </div>
             <div>
-              <p className="text-xl font-bold text-emerald-700">Heath-Carter</p>
-              <p className="text-xs text-slate-500">Somatocarta y PDF ISAK</p>
+              <p className="text-sm font-bold text-emerald-700">Enfoque sostenible</p>
+              <p className="text-xs text-slate-500 mt-0.5 leading-snug">
+                Bloques de trabajo sin agotamiento
+              </p>
             </div>
             <div>
-              <p className="text-xl font-bold text-slate-900">3 roles</p>
-              <p className="text-xs text-slate-500">Cliente, Nutri y Admin</p>
+              <p className="text-sm font-bold text-slate-900">Claridad financiera</p>
+              <p className="text-xs text-slate-500 mt-0.5 leading-snug">
+                Control total de metas y cuotas
+              </p>
             </div>
           </div>
         </div>

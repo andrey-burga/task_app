@@ -7,6 +7,22 @@ export const api = axios.create({
   baseURL: API_URL,
 });
 
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+  const errObj = error as {
+    response?: { data?: { detail?: unknown; message?: unknown } };
+    message?: string;
+  };
+  const detail = errObj?.response?.data?.detail;
+  if (typeof detail === "string" && detail.trim()) {
+    return detail;
+  }
+  const msg = errObj?.response?.data?.message;
+  if (typeof msg === "string" && msg.trim()) {
+    return msg;
+  }
+  return fallback;
+}
+
 /**
  * Función auxiliar para obtener las cabeceras con el Token JWT de forma dinámica.
  */

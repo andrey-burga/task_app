@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import toast from "react-hot-toast"
-import { api } from "../../../api/client"
+import { api, getApiErrorMessage } from "../../../api/client"
 
 export interface FoodItemInput {
     foodId: number
@@ -82,8 +82,8 @@ export function useMeals(selectedDate: string) {
             queryClient.invalidateQueries({ queryKey: ["meals", selectedDate] })
             toast.success("Alimentos registrados en tu día")
         },
-        onError: () => {
-            toast.error("No se pudieron guardar los alimentos")
+        onError: (err) => {
+            toast.error(getApiErrorMessage(err, "No se pudieron guardar los alimentos"))
         }
     })
 
@@ -93,8 +93,8 @@ export function useMeals(selectedDate: string) {
             queryClient.invalidateQueries({ queryKey: ["meals", selectedDate] })
             toast.success("Alimento eliminado del registro")
         },
-        onError: () => {
-            toast.error("No se pudo eliminar el alimento")
+        onError: (err) => {
+            toast.error(getApiErrorMessage(err, "No se pudo eliminar el alimento"))
         }
     })
 
@@ -104,8 +104,8 @@ export function useMeals(selectedDate: string) {
             queryClient.invalidateQueries({ queryKey: ["meals", selectedDate] })
             toast.success("Porción actualizada")
         },
-        onError: () => {
-            toast.error("Error al actualizar la porción")
+        onError: (err) => {
+            toast.error(getApiErrorMessage(err, "Error al actualizar la porción"))
         }
     })
 

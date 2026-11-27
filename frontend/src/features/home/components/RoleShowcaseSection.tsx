@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { User, Stethoscope, Shield, ArrowRight, Check } from "lucide-react";
+import { User, Stethoscope, ArrowRight, Check } from "lucide-react";
 
-type RoleTabId = "client" | "nutritionist" | "admin";
+type RoleTabId = "client" | "nutritionist";
 
 interface RoleProfile {
   id: RoleTabId;
@@ -12,70 +12,50 @@ interface RoleProfile {
   icon: React.ReactNode;
   highlights: string[];
   metrics: Array<{ label: string; value: string }>;
-  demoEmail: string;
   ctaLabel: string;
+  secondaryLabel: string;
 }
 
 const ROLE_PROFILES: RoleProfile[] = [
   {
     id: "client",
-    tabLabel: "Para Ti / Atletas",
-    title: "Tu tablero diario de ejecución, nutrición y dinero",
+    tabLabel: "Para Ti y Tu Rendimiento",
+    title: "Tu centro diario para comer mejor, enfocarte y cuidar tu dinero",
     description:
-      "Centraliza tus tareas prioritarias con sesiones Pomodoro reales, registra comidas por gramos con ayuda del Copiloto IA, sigue tu evolución ISAK y proyecta compras en cuotas.",
+      "Organiza tus tareas prioritarias con bloques Pomodoro reales, recibe sugerencias inteligentes de comidas según tus macros del día, sigue tu evolución física y anticipa tus cuotas mensuales.",
     icon: <User className="w-4 h-4" />,
     highlights: [
-      "Bento Dashboard con tareas, macros restantes y balance neto",
-      "Temporizador Pomodoro vinculado a tu racha de 14 días",
-      "Somatocarta Heath-Carter y exportación portable en JSON",
+      "Copiloto IA que sugiere platos reales para completar tus calorías y proteínas",
+      "Seguimiento de composición corporal ISAK y evolución de peso y masa magra",
+      "Temporizador Pomodoro con racha de 14 días y control de gastos y cuotas",
     ],
     metrics: [
       { label: "Enfoque hoy", value: "75 min" },
       { label: "Energía restante", value: "420 kcal" },
       { label: "Balance libre", value: "$1,320" },
     ],
-    demoEmail: "cliente@kawsay.app",
-    ctaLabel: "Probar como Usuario",
+    ctaLabel: "Crear mi cuenta gratis",
+    secondaryLabel: "Probar vista personal",
   },
   {
     id: "nutritionist",
     tabLabel: "Para Nutricionistas",
-    title: "Cabina clínica ISAK sin formularios interminables",
+    title: "Consultorio clínico ISAK ágil, preciso y listo en segundos",
     description:
-      "Gestiona tu lista de pacientes en vista dividida, captura pliegues, perímetros y diámetros óseos con cálculo instantáneo y descarga informes clínicos en PDF en un clic.",
+      "Atiende a tus pacientes con una vista clara de su historial, registra pliegues, perímetros y diámetros óseos con Somatocarta Heath-Carter automática y entrega reportes clínicos en PDF al instante.",
     icon: <Stethoscope className="w-4 h-4" />,
     highlights: [
-      "Roster lateral de pacientes con búsqueda y última consulta",
-      "Estudio por pestañas: Resumen & Somatocarta, Nueva Evaluación y PDF",
-      "Agenda automática generada desde fechas de próximo control",
+      "Evaluación antropométrica ISAK completa con cálculo automático de somatotipo",
+      "Somatocarta interactiva e historial evolutivo de masa muscular y grasa corporal",
+      "Generación inmediata de informes clínicos en PDF y agenda de próximos controles",
     ],
     metrics: [
-      { label: "Pacientes activos", value: "14" },
-      { label: "Fórmula", value: "ISAK Nivel 2" },
-      { label: "Reportes", value: "PDF clínico" },
+      { label: "Evaluación", value: "ISAK Nivel 2" },
+      { label: "Somatocarta", value: "Automática" },
+      { label: "Informes", value: "PDF en 1 clic" },
     ],
-    demoEmail: "nutri@kawsay.app",
-    ctaLabel: "Probar como Nutricionista",
-  },
-  {
-    id: "admin",
-    tabLabel: "Para Administradores",
-    title: "Control operativo de usuarios, roles y catálogo",
-    description:
-      "Supervisa métricas globales de adopción, asigna roles clínicos, administra la base de alimentos por cada 100g y audita bitácoras nutricionales con claridad.",
-    icon: <Shield className="w-4 h-4" />,
-    highlights: [
-      "Gestión de roles y activación de cuentas en tiempo real",
-      "CRUD completo de alimentos con calorías y macros normalizados",
-      "Auditoría diaria de ingesta por usuario y fecha",
-    ],
-    metrics: [
-      { label: "Catálogo base", value: "100g est." },
-      { label: "Permisos", value: "RBAC estricto" },
-      { label: "Auditoría", value: "En vivo" },
-    ],
-    demoEmail: "admin@kawsay.app",
-    ctaLabel: "Probar como Administrador",
+    ctaLabel: "Probar demo clínica",
+    secondaryLabel: "Explorar consultorio",
   },
 ];
 
@@ -88,17 +68,17 @@ export default function RoleShowcaseSection() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
-            Diseñado para cada perfil
+            Experiencias diseñadas para ti
           </p>
           <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mt-1.5 text-balance">
-            Una arquitectura que se adapta a tu rol desde el primer clic
+            Una herramienta personal potente y un estudio clínico profesional
           </h2>
         </div>
 
-        {/* 3-Tab Interactive Switcher */}
+        {/* 2-Tab Interactive Switcher */}
         <div
           role="tablist"
-          aria-label="Perfiles de usuario en Kawsay"
+          aria-label="Experiencias en Kawsay"
           className="inline-flex bg-slate-200/70 p-1 rounded-xl self-start md:self-auto"
         >
           {ROLE_PROFILES.map((role) => {
@@ -143,23 +123,26 @@ export default function RoleShowcaseSection() {
             ))}
           </ul>
 
-          <div className="pt-3 flex flex-wrap items-center gap-4">
+          <div className="pt-3 flex flex-wrap items-center gap-3.5">
             <Link
-              to="/login"
+              to={current.id === "client" ? "/register" : "/login"}
               className="inline-flex items-center gap-2 px-5 h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               <span>{current.ctaLabel}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
-            <span className="text-xs font-mono text-slate-500">
-              Demo: {current.demoEmail} · 123456
-            </span>
+            <Link
+              to="/login"
+              className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline whitespace-nowrap"
+            >
+              {current.secondaryLabel} en la demo interactiva →
+            </Link>
           </div>
         </div>
 
         <div className="lg:col-span-5 bg-slate-50/80 border border-slate-200/80 rounded-2xl p-5 space-y-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Vista rápida del espacio de trabajo
+            Lo que ves al entrar
           </p>
 
           <div className="grid grid-cols-3 gap-3 tabular-nums">
@@ -176,8 +159,8 @@ export default function RoleShowcaseSection() {
 
           <div className="bg-white border border-slate-200/80 rounded-xl p-4 space-y-2.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-800">Flujo integrado</span>
-              <span className="text-emerald-700 font-semibold">En producción</span>
+              <span className="font-semibold text-slate-800">Beneficios inmediatos</span>
+              <span className="text-emerald-700 font-semibold">Listo para usar</span>
             </div>
             <div className="space-y-2">
               {current.highlights.map((h, idx) => (

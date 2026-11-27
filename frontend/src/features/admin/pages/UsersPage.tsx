@@ -4,6 +4,7 @@ import { Search, Users, Activity, Stethoscope } from 'lucide-react';
 import { AdminLayout } from '../components/AdminLayout';
 import type { UserProfileResponse } from '../../../types/profile';
 import { adminService, type UserRoleOption } from '../services/adminService';
+import { getApiErrorMessage } from '../../../api/client';
 import { UserDetailPage } from './UserDetailPage';
 
 export const UsersPage: React.FC = () => {
@@ -53,8 +54,8 @@ export const UsersPage: React.FC = () => {
         )
       );
       toast.success(`Estado actualizado a ${nextStatus === 'active' ? 'Activo' : 'Inactivo'}`);
-    } catch {
-      toast.error('Error en el servidor al cambiar el estado del usuario.');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Error en el servidor al cambiar el estado del usuario.'));
     } finally {
       setUpdatingUserId(null);
     }
@@ -71,8 +72,8 @@ export const UsersPage: React.FC = () => {
         )
       );
       toast.success(`Rol actualizado a ${nextRole}`);
-    } catch {
-      toast.error('No se pudo actualizar el rol del usuario.');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'No se pudo actualizar el rol del usuario.'));
     } finally {
       setUpdatingUserId(null);
     }

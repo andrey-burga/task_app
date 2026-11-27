@@ -10,6 +10,7 @@ import {
 } from "../services/taskService";
 import { getStats } from "../../dashboard/services/statsService";
 import type { CreateTaskPayload, Task, TaskCategory, TaskPriority } from "../../../types/task";
+import { getApiErrorMessage } from "../../../api/client";
 import toast from "react-hot-toast";
 
 export function calculateTaskStats(tasks: Task[]) {
@@ -69,7 +70,7 @@ export function useTasks() {
       queryClient.invalidateQueries({ queryKey: ["stats"] });
       toast.success("Tarea creada");
     },
-    onError: () => toast.error("No se pudo crear la tarea"),
+    onError: (err) => toast.error(getApiErrorMessage(err, "No se pudo crear la tarea")),
   });
 
   const removeTaskMutation = useMutation({
@@ -79,7 +80,7 @@ export function useTasks() {
       queryClient.invalidateQueries({ queryKey: ["stats"] });
       toast.success("Tarea eliminada");
     },
-    onError: () => toast.error("Error al eliminar la tarea"),
+    onError: (err) => toast.error(getApiErrorMessage(err, "Error al eliminar la tarea")),
   });
 
   const toggleTaskMutation = useMutation({
@@ -93,7 +94,7 @@ export function useTasks() {
       queryClient.invalidateQueries({ queryKey: ["stats"] });
       toast.success("Tarea actualizada");
     },
-    onError: () => toast.error("Error al actualizar la tarea"),
+    onError: (err) => toast.error(getApiErrorMessage(err, "Error al actualizar la tarea")),
   });
 
   const editTaskMutation = useMutation({
@@ -115,7 +116,7 @@ export function useTasks() {
       queryClient.invalidateQueries({ queryKey: ["stats"] });
       toast.success("Tarea actualizada");
     },
-    onError: () => toast.error("Error al editar la tarea"),
+    onError: (err) => toast.error(getApiErrorMessage(err, "Error al editar la tarea")),
   });
 
   const focusSessionMutation = useMutation({
@@ -126,7 +127,8 @@ export function useTasks() {
       queryClient.invalidateQueries({ queryKey: ["stats"] });
       toast.success(`Bloque de enfoque (+${variables.minutes} min) registrado`);
     },
-    onError: () => toast.error("No se pudo registrar la sesión de enfoque"),
+    onError: (err) =>
+      toast.error(getApiErrorMessage(err, "No se pudo registrar la sesión de enfoque")),
   });
 
   return {

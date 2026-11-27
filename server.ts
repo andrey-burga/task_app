@@ -170,6 +170,28 @@ const requireAuth = asyncHandler(async (req: AuthRequest, res: Response, next: N
   return next();
 });
 
+const DEMO_USER_EMAILS = new Set([
+  "cliente@kawsay.app",
+  "nutri@kawsay.app",
+  "admin@kawsay.app",
+]);
+
+const DEMO_READ_ONLY_MESSAGE =
+  "Cuenta en modo demostración (solo lectura). Regístrate gratis para guardar tus propios datos.";
+
+const MUTATING_HTTP_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+const preventDemoMutation: RequestHandler = (req: Request, res: Response, next: NextFunction) => {
+  if (!MUTATING_HTTP_METHODS.has(req.method.toUpperCase())) {
+    return next();
+  }
+  const user = (req as AuthRequest).currentUser;
+  if (user && DEMO_USER_EMAILS.has(user.email.toLowerCase())) {
+    return res.status(403).json({ detail: DEMO_READ_ONLY_MESSAGE });
+  }
+  return next();
+};
+
 function requireRole(...roles: UserRole[]): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
     const user = (req as AuthRequest).currentUser;
@@ -485,6 +507,9 @@ async function startServer() {
 
       // Prevent unauthenticated privilege escalation on self-registration
       const caller = await extractBearerUser(req);
+      if (caller && DEMO_USER_EMAILS.has(caller.email.toLowerCase())) {
+        return res.status(403).json({ detail: DEMO_READ_ONLY_MESSAGE });
+      }
       let assignedRole: UserRole = "client";
       if (caller?.role === "admin" && (role === "nutritionist" || role === "admin" || role === "client")) {
         assignedRole = role;
@@ -566,6 +591,7 @@ async function startServer() {
   authRouter.post(
     "/change-password",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const currentPassword = String(req.body?.current_password || "");
       const newPassword = String(req.body?.new_password || "");
@@ -618,6 +644,7 @@ async function startServer() {
   usersRouter.post(
     "/",
     requireAuth,
+    preventDemoMutation,
     requireRole("admin", "nutritionist"),
     asyncHandler(async (req: AuthRequest, res) => {
       const { username, email, role, password } = req.body || {};
@@ -671,6 +698,7 @@ async function startServer() {
   usersRouter.patch(
     "/:user_id",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const userId = parsePositiveInt(req.params.user_id, "user_id");
       const user = await appStore.users.findById(userId);
@@ -729,6 +757,7 @@ async function startServer() {
   usersRouter.patch(
     "/:user_id/status",
     requireAuth,
+    preventDemoMutation,
     requireRole("admin"),
     asyncHandler(async (req, res) => {
       const userId = parsePositiveInt(req.params.user_id, "user_id");
@@ -822,8 +851,8 @@ async function startServer() {
     return res.json({ ...p, user: sanitizeUser(currentUser) });
   });
 
-  profileRouter.post("/", requireAuth, upsertCurrentUserProfile);
-  profileRouter.put("/", requireAuth, upsertCurrentUserProfile);
+  profileRouter.post("/", requireAuth, preventDemoMutation, upsertCurrentUserProfile);
+  profileRouter.put("/", requireAuth, preventDemoMutation, upsertCurrentUserProfile);
 
   profileRouter.get(
     "/export",
@@ -927,6 +956,7 @@ async function startServer() {
   profileRouter.patch(
     "/:user_id",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const userId = parsePositiveInt(req.params.user_id, "user_id");
       const targetUser = await appStore.users.findById(userId);
@@ -998,6 +1028,7 @@ async function startServer() {
   tasksRouter.post(
     "/",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const title = String(req.body?.title || "").trim();
       const description = String(req.body?.description || "").trim();
@@ -1040,6 +1071,7 @@ async function startServer() {
   tasksRouter.post(
     "/focus",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const minutes = Number(req.body?.minutes ?? 25);
       if (!Number.isFinite(minutes) || minutes < 1 || minutes > 180) {
@@ -1076,6 +1108,7 @@ async function startServer() {
   tasksRouter.post(
     "/:task_id/focus",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const taskId = parsePositiveInt(req.params.task_id, "task_id");
       const task = await appStore.tasks.findById(taskId);
@@ -1108,6 +1141,7 @@ async function startServer() {
   tasksRouter.patch(
     "/:task_id",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const taskId = parsePositiveInt(req.params.task_id, "task_id");
       const task = await appStore.tasks.findById(taskId);
@@ -1178,6 +1212,7 @@ async function startServer() {
   tasksRouter.delete(
     "/:task_id",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const taskId = parsePositiveInt(req.params.task_id, "task_id");
       const task = await appStore.tasks.findById(taskId);
@@ -1384,6 +1419,7 @@ async function startServer() {
   foodsRouter.post(
     "/",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req, res) => {
       const { name, calories_per_100g, protein_per_100g, carbs_per_100g, fats_per_100g } =
         req.body || {};
@@ -1411,6 +1447,7 @@ async function startServer() {
   foodsRouter.put(
     "/:food_id",
     requireAuth,
+    preventDemoMutation,
     requireRole("nutritionist", "admin"),
     asyncHandler(async (req, res) => {
       const foodId = parsePositiveInt(req.params.food_id, "food_id");
@@ -1446,6 +1483,7 @@ async function startServer() {
   foodsRouter.delete(
     "/:food_id",
     requireAuth,
+    preventDemoMutation,
     requireRole("nutritionist", "admin"),
     asyncHandler(async (req, res) => {
       const foodId = parsePositiveInt(req.params.food_id, "food_id");
@@ -1493,6 +1531,7 @@ async function startServer() {
   mealsRouter.post(
     "/",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const { meal_type, foods: items, date } = req.body || {};
       const cleanMealType = String(meal_type || "").trim().toLowerCase();
@@ -1576,6 +1615,7 @@ async function startServer() {
   mealsRouter.put(
     "/:entry_id",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const entryId = parsePositiveInt(req.params.entry_id, "entry_id");
       const entry = await appStore.meals.findById(entryId);
@@ -1603,6 +1643,7 @@ async function startServer() {
   mealsRouter.delete(
     "/:entry_id",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const entryId = parsePositiveInt(req.params.entry_id, "entry_id");
       const entry = await appStore.meals.findById(entryId);
@@ -1625,6 +1666,7 @@ async function startServer() {
   assessmentsRouter.post(
     "/",
     requireAuth,
+    preventDemoMutation,
     requireRole("nutritionist", "admin"),
     asyncHandler(async (req: AuthRequest, res) => {
       const body = req.body || {};
@@ -1766,6 +1808,7 @@ async function startServer() {
   assessmentsRouter.post(
     "/assign-patient",
     requireAuth,
+    preventDemoMutation,
     requireRole("nutritionist", "admin"),
     asyncHandler(async (req: AuthRequest, res) => {
       const email = String(req.body?.email || "").trim().toLowerCase();
@@ -1929,6 +1972,7 @@ async function startServer() {
   financeRouter.post(
     "/accounts",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const { name, type, balance, credit_limit } = req.body || {};
       const cleanName = String(name || "").trim();
@@ -1961,6 +2005,7 @@ async function startServer() {
   financeRouter.delete(
     "/accounts/:account_id",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const accountId = parsePositiveInt(req.params.account_id, "account_id");
       const account = await appStore.finance.findAccountById(accountId);
@@ -1999,6 +2044,7 @@ async function startServer() {
   financeRouter.post(
     "/transactions",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const { account_id, amount, type, category, description, is_fixed, date } = req.body || {};
       const accountId = parsePositiveInt(account_id, "account_id");
@@ -2038,6 +2084,7 @@ async function startServer() {
   financeRouter.delete(
     "/transactions/:tx_id",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const txId = parsePositiveInt(req.params.tx_id, "tx_id");
       const tx = await appStore.finance.findTransactionById(txId);
@@ -2118,6 +2165,7 @@ async function startServer() {
   financeRouter.post(
     "/installments",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const { account_id, description, total_amount, installments_count, paid_installments, interest_rate, start_date } =
         req.body || {};
@@ -2166,6 +2214,7 @@ async function startServer() {
   financeRouter.patch(
     "/installments/:plan_id/pay",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const planId = parsePositiveInt(req.params.plan_id, "plan_id");
       const plan = await appStore.finance.findInstallmentById(planId);
@@ -2187,6 +2236,7 @@ async function startServer() {
   financeRouter.delete(
     "/installments/:plan_id",
     requireAuth,
+    preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
       const planId = parsePositiveInt(req.params.plan_id, "plan_id");
       const plan = await appStore.finance.findInstallmentById(planId);

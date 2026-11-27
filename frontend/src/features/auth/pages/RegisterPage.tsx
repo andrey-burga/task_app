@@ -9,6 +9,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -33,6 +34,13 @@ export default function RegisterPage() {
 
     if (password !== confirmPassword) {
       setError("Las contraseñas no coinciden.");
+      return;
+    }
+
+    if (!acceptedLegal) {
+      setError(
+        "Debes aceptar los Términos y Condiciones y la Política de Tratamiento de Datos para continuar."
+      );
       return;
     }
 
@@ -156,10 +164,35 @@ export default function RegisterPage() {
             />
           </div>
 
+          <label className="flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed pt-1 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={acceptedLegal}
+              onChange={(e) => setAcceptedLegal(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0"
+              required
+            />
+            <span>
+              Acepto los{" "}
+              <Link to="/terminos" className="text-emerald-700 font-semibold hover:underline">
+                Términos y condiciones
+              </Link>
+              , autorizo el tratamiento de mis datos nutricionales y financieros según la{" "}
+              <Link to="/privacidad" className="text-emerald-700 font-semibold hover:underline">
+                Política de privacidad
+              </Link>{" "}
+              y conozco el{" "}
+              <Link to="/cookies" className="text-emerald-700 font-semibold hover:underline">
+                Aviso de cookies
+              </Link>
+              .
+            </span>
+          </label>
+
           <button
             type="submit"
             disabled={loading}
-            className="mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold h-11 rounded-lg transition shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm whitespace-nowrap"
+            className="mt-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold h-11 rounded-xl transition focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm whitespace-nowrap"
           >
             {loading ? "Creando cuenta..." : "Crear cuenta y continuar"}
           </button>

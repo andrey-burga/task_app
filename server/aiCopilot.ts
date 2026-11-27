@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, Type, type Schema } from "@google/genai";
 import type {
   AssessmentRecord,
   AssessmentResultRecord,
@@ -6,8 +6,6 @@ import type {
   TaskRecord,
   UserProfileRecord,
 } from "./store.js";
-
-const GEMINI_MODEL = "gemini-4-hydrogen";
 
 export type MealSlot = "breakfast" | "lunch" | "dinner" | "snack";
 
@@ -92,12 +90,69 @@ function round1(val: number): number {
 }
 
 function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = (process.env.CUSTOM_GEMINI_API_KEY || process.env.GEMINI_API_KEY)?.trim();
   if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
     httpOptions: { headers: { "User-Agent": "aistudio-build" } },
   });
+}
+
+const MODEL_ATTEMPTS = [
+  { model: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW },
+  { model: "gemini-3.1-flash-lite", thinkingLevel: ThinkingLevel.MINIMAL },
+] as const;
+
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timeout after ${ms}ms`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function generateJsonWithFallback(
+  ai: GoogleGenAI,
+  contents: string,
+  responseSchema: Schema
+): Promise<string> {
+  const errors: string[] = [];
+  for (const attempt of MODEL_ATTEMPTS) {
+    try {
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: attempt.model,
+          contents,
+          config: {
+            thinkingConfig: { thinkingLevel: attempt.thinkingLevel },
+            responseMimeType: "application/json",
+            responseSchema,
+          },
+        }),
+        10000,
+        attempt.model
+      );
+      if (response.text) {
+        return response.text;
+      }
+      errors.push(`${attempt.model}: empty response`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      errors.push(`${attempt.model}: ${msg}`);
+      const lower = msg.toLowerCase();
+      // Abort early if API key itself is invalid/unauthorized
+      if (lower.includes("api_key_invalid") || lower.includes("permission_denied")) {
+        break;
+      }
+    }
+  }
+  throw new Error(errors.join(" | "));
 }
 
 function computeRemainingMacros(
@@ -269,7 +324,7 @@ export async function suggestMealsForRemainingMacros(
   if (!ai) {
     return {
       ...buildDeterministicMeals(input, remaining),
-      fallback_reason: "GEMINI_API_KEY not configured",
+      fallback_reason: "CUSTOM_GEMINI_API_KEY / GEMINI_API_KEY not configured",
     };
   }
 
@@ -299,48 +354,36 @@ export async function suggestMealsForRemainingMacros(
     .join("\n");
 
   try {
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            summary: { type: Type.STRING },
-            suggestions: {
-              type: Type.ARRAY,
+    const rawText = await generateJsonWithFallback(ai, prompt, {
+      type: Type.OBJECT,
+      properties: {
+        summary: { type: Type.STRING },
+        suggestions: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              meal_type: { type: Type.STRING },
+              rationale: { type: Type.STRING },
               items: {
-                type: Type.OBJECT,
-                properties: {
-                  title: { type: Type.STRING },
-                  meal_type: { type: Type.STRING },
-                  rationale: { type: Type.STRING },
-                  items: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        food_id: { type: Type.INTEGER },
-                        grams: { type: Type.NUMBER },
-                      },
-                      required: ["food_id", "grams"],
-                    },
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    food_id: { type: Type.INTEGER },
+                    grams: { type: Type.NUMBER },
                   },
+                  required: ["food_id", "grams"],
                 },
-                required: ["title", "meal_type", "rationale", "items"],
               },
             },
+            required: ["title", "meal_type", "rationale", "items"],
           },
-          required: ["summary", "suggestions"],
         },
       },
+      required: ["summary", "suggestions"],
     });
-
-    const rawText = response.text;
-    if (!rawText) {
-      throw new AiCopilotUpstreamError("El modelo de IA devolvió una respuesta vacía.");
-    }
 
     const parsed = JSON.parse(rawText) as {
       summary?: string;
@@ -483,7 +526,7 @@ export async function generateDailyFocusPlan(input: PlanDayInput): Promise<Daily
   if (!ai) {
     return {
       ...buildDeterministicDailyPlan(input, remaining),
-      fallback_reason: "GEMINI_API_KEY not configured",
+      fallback_reason: "CUSTOM_GEMINI_API_KEY / GEMINI_API_KEY not configured",
     };
   }
 
@@ -513,49 +556,37 @@ export async function generateDailyFocusPlan(input: PlanDayInput): Promise<Daily
   ].join("\n");
 
   try {
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            overview: { type: Type.STRING },
-            energy_strategy: { type: Type.STRING },
-            blocks: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  period: { type: Type.STRING },
-                  time_window: { type: Type.STRING },
-                  focus_minutes: { type: Type.INTEGER },
-                  task_id: { type: Type.INTEGER, nullable: true },
-                  title: { type: Type.STRING },
-                  rationale: { type: Type.STRING },
-                  energy_tip: { type: Type.STRING },
-                },
-                required: [
-                  "period",
-                  "time_window",
-                  "focus_minutes",
-                  "title",
-                  "rationale",
-                  "energy_tip",
-                ],
-              },
+    const rawText = await generateJsonWithFallback(ai, prompt, {
+      type: Type.OBJECT,
+      properties: {
+        overview: { type: Type.STRING },
+        energy_strategy: { type: Type.STRING },
+        blocks: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              period: { type: Type.STRING },
+              time_window: { type: Type.STRING },
+              focus_minutes: { type: Type.INTEGER },
+              task_id: { type: Type.INTEGER, nullable: true },
+              title: { type: Type.STRING },
+              rationale: { type: Type.STRING },
+              energy_tip: { type: Type.STRING },
             },
+            required: [
+              "period",
+              "time_window",
+              "focus_minutes",
+              "title",
+              "rationale",
+              "energy_tip",
+            ],
           },
-          required: ["overview", "energy_strategy", "blocks"],
         },
       },
+      required: ["overview", "energy_strategy", "blocks"],
     });
-
-    const rawText = response.text;
-    if (!rawText) {
-      throw new AiCopilotUpstreamError("El modelo de IA devolvió un plan vacío.");
-    }
 
     const parsed = JSON.parse(rawText) as {
       overview?: string;

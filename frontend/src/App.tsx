@@ -25,6 +25,9 @@ import { UsersPage } from "./features/admin/pages/UsersPage"
 import { AdminDashboard } from "./features/admin/pages/AdminDashboard"
 import { AdminFoodsPage } from "./features/admin/pages/AdminFoodsPage"
 import { NutritionistDashboard } from "./features/nutriotional/components/NutritionistDashboard"
+import TermsPage from "./features/legal/pages/TermsPage"
+import CookiesPage from "./features/legal/pages/CookiesPage"
+import PrivacyPage from "./features/legal/pages/PrivacyPage"
 
 const App: React.FC = () => {
   const navigate = useNavigate();
@@ -36,6 +39,9 @@ const App: React.FC = () => {
         <Route path="/" element={<Homepage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/terminos" element={<TermsPage />} />
+        <Route path="/cookies" element={<CookiesPage />} />
+        <Route path="/privacidad" element={<PrivacyPage />} />
 
         {/* Rutas Protegidas para cualquier usuario autenticado */}
         <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />

@@ -7,6 +7,7 @@ import {
   type FoodCatalogItem,
   type FoodCatalogPayload,
 } from '../services/adminService';
+import { getApiErrorMessage } from '../../../api/client';
 
 const EMPTY_FORM: FoodCatalogPayload = {
   name: '',
@@ -101,8 +102,8 @@ export const AdminFoodsPage: React.FC = () => {
         toast.success('Alimento agregado al catálogo');
       }
       setIsModalOpen(false);
-    } catch {
-      toast.error('No se pudo guardar el alimento.');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'No se pudo guardar el alimento.'));
     } finally {
       setSaving(false);
     }
@@ -114,8 +115,8 @@ export const AdminFoodsPage: React.FC = () => {
       setFoods((prev) => prev.filter((f) => f.id !== foodId));
       setConfirmDeleteId(null);
       toast.success('Alimento eliminado del catálogo');
-    } catch {
-      toast.error('Error al eliminar el alimento.');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Error al eliminar el alimento.'));
     }
   };
 

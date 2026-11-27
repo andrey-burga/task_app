@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { SlidersHorizontal, Sparkles, ArrowRight } from "lucide-react";
 
-type SimGoal = "fat_loss" | "recomposition" | "performance";
+type SimGoal = "fat_loss" | "muscle_gain" | "focus_energy";
 
 const GOAL_PRESETS: Record<
   SimGoal,
@@ -17,39 +17,39 @@ const GOAL_PRESETS: Record<
   }
 > = {
   fat_loss: {
-    label: "Definición",
+    label: "Perder Grasa",
     kcalFactor: 26,
     proteinPerKg: 2.1,
     fatPerKg: 0.75,
     pomodoroBlocks: 4,
     focusWindow: "08:30 – 11:30 · Alta prioridad",
     insight:
-      "Déficit controlado con proteína alta para preservar masa magra mientras priorizas tareas clave por la mañana.",
+      "Déficit calórico inteligente con proteína alta para proteger tu masa muscular y sostener tu claridad mental durante la mañana.",
   },
-  recomposition: {
-    label: "Recomposición",
-    kcalFactor: 30,
+  muscle_gain: {
+    label: "Ganar Masa Muscular",
+    kcalFactor: 35,
     proteinPerKg: 2.0,
-    fatPerKg: 0.85,
-    pomodoroBlocks: 5,
-    focusWindow: "09:00 – 12:30 · Bloques de 25m",
-    insight:
-      "Equilibrio normocalórico diseñado para mejorar la relación músculo/grasa en tu Somatocarta ISAK sin fatiga mental.",
-  },
-  performance: {
-    label: "Alto Rendimiento",
-    kcalFactor: 36,
-    proteinPerKg: 1.9,
     fatPerKg: 0.9,
+    pomodoroBlocks: 5,
+    focusWindow: "09:00 – 12:30 · Entreno + Enfoque",
+    insight:
+      "Superávit limpio con suficiente energía de carbohidratos para impulsar entrenamientos progresivos y recuperación muscular constante.",
+  },
+  focus_energy: {
+    label: "Máximo Enfoque y Energía",
+    kcalFactor: 30,
+    proteinPerKg: 1.85,
+    fatPerKg: 0.85,
     pomodoroBlocks: 6,
     focusWindow: "08:00 – 13:00 · Deep Work",
     insight:
-      "Superávit limpio con carga extra de carbohidratos complejos para sostener entrenamientos intensos y jornadas de trabajo profundo.",
+      "Balance metabólico estable diseñado para evitar picos de somnolencia tras las comidas y rendir al máximo en tus bloques Pomodoro.",
   },
 };
 
 export default function GoalSimulatorSection() {
-  const [goal, setGoal] = useState<SimGoal>("recomposition");
+  const [goal, setGoal] = useState<SimGoal>("focus_energy");
   const [weightKg, setWeightKg] = useState<number>(72);
 
   const calculation = useMemo(() => {
@@ -79,20 +79,20 @@ export default function GoalSimulatorSection() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700 flex items-center gap-1.5">
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Simulador en vivo</span>
+              <span>Simulador interactivo</span>
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mt-1.5 text-balance">
-              Adapta Kawsay a tu objetivo actual
+              Mira cómo Kawsay se adapta a tu meta de hoy
             </h2>
             <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-              Selecciona una meta y ajusta tu peso para observar cómo el motor calcula tus
-              requerimientos diarios y bloques de enfoque.
+              Elige tu objetivo y ajusta tu peso para descubrir al instante tus metas de nutrición
+              y tus bloques diarios de enfoque recomendados.
             </p>
           </div>
 
           <div className="space-y-2">
-            <span className="text-xs font-semibold text-slate-700 block">Objetivo físico</span>
-            <div className="grid grid-cols-3 gap-2 bg-slate-100 p-1 rounded-xl">
+            <span className="text-xs font-semibold text-slate-700 block">¿Qué quieres lograr primero?</span>
+            <div className="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-xl">
               {(Object.keys(GOAL_PRESETS) as SimGoal[]).map((key) => {
                 const active = goal === key;
                 return (
@@ -100,7 +100,7 @@ export default function GoalSimulatorSection() {
                     key={key}
                     type="button"
                     onClick={() => setGoal(key)}
-                    className={`py-2 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap truncate ${
+                    className={`flex-1 min-w-[120px] py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       active
                         ? "bg-white text-slate-900 shadow-xs"
                         : "text-slate-600 hover:text-slate-900"

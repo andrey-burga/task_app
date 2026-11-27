@@ -4,10 +4,10 @@ const PILLARS = [
   {
     index: "01.",
     pillar: "Salud y Composición ISAK",
-    title: "Energía estable respaldada por antropometría clínica",
+    title: "Energía estable respaldada por tu anatomía real",
     description:
-      "Ajusta tus calorías, proteínas y somatotipos Heath-Carter con datos reales para evitar caídas de glucosa durante jornadas exigentes.",
-    benefit: "Base fisiológica para sostener atención profunda",
+      "Ajusta tus calorías, proteínas y perfil corporal ISAK con precisión para evitar bajones de energía durante tus jornadas más exigentes.",
+    benefit: "Base física sólida para sostener tu ritmo diario",
     accent: "text-emerald-700 bg-emerald-50 border-emerald-200/80",
     icon: <Activity className="w-5 h-5 text-emerald-700" />,
   },
@@ -16,18 +16,18 @@ const PILLARS = [
     pillar: "Productividad y Pomodoro",
     title: "Bloques de enfoque conectados a tus prioridades reales",
     description:
-      "Convierte tareas pendientes en sesiones Pomodoro registradas en base de datos, con mapa de consistencia de 14 días y planificador IA.",
-    benefit: "Ejecución medible sin fatiga por decisiones",
+      "Convierte tus pendientes importantes en sesiones Pomodoro guiadas, con historial de constancia de 14 días y planificador inteligente.",
+    benefit: "Avance diario medible sin fatiga por decisiones",
     accent: "text-blue-700 bg-blue-50 border-blue-200/80",
     icon: <BrainCircuit className="w-5 h-5 text-blue-700" />,
   },
   {
     index: "03.",
     pillar: "Claridad Financiera",
-    title: "Menos carga mental con control de cuentas y cuotas",
+    title: "Menos ruido mental con control de cuentas y cuotas",
     description:
-      "Visualiza tu saldo real, separa gastos fijos de variables y proyecta tus cuotas a 6 meses para tomar decisiones tranquilas cada mes.",
-    benefit: "Tranquilidad financiera que protege tu concentración",
+      "Visualiza tu saldo real, distingue gastos fijos de variables y anticipa tus cuotas de los próximos 6 meses para decidir con calma.",
+    benefit: "Tranquilidad económica que protege tu concentración",
     accent: "text-amber-700 bg-amber-50 border-amber-200/80",
     icon: <Wallet className="w-5 h-5 text-amber-700" />,
   },
@@ -39,14 +39,14 @@ export default function EcosystemSynergySection() {
       <div className="max-w-7xl mx-auto">
         <div className="max-w-2xl mb-12">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
-            Cómo funciona el ecosistema Kawsay
+            Cómo te ayuda Kawsay cada día
           </p>
           <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mt-1.5 text-balance">
-            Tres pilares que trabajan juntos para multiplicar tu claridad diaria
+            Tres áreas clave trabajando juntas para multiplicar tu bienestar
           </h2>
           <p className="text-sm sm:text-base text-slate-600 mt-3 leading-relaxed">
-            La nutrición precisa alimenta tu enfoque cognitivo en sesiones Pomodoro, mientras la
-            previsibilidad financiera elimina el ruido mental fuera de horario.
+            Cuando tu alimentación respalda tu energía, tus bloques de enfoque rinden el doble y
+            tienes claridad total sobre tus finanzas.
           </p>
         </div>
 

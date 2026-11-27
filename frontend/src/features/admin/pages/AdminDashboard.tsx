@@ -5,6 +5,7 @@ import { Users, Activity, Utensils, Flame, Database, ArrowRight } from 'lucide-r
 import { AdminLayout } from '../components/AdminLayout';
 import type { UserProfileResponse } from '../../../types/profile';
 import { adminService } from '../services/adminService';
+import { getApiErrorMessage } from '../../../api/client';
 
 export const AdminDashboard: React.FC = () => {
   const [profiles, setProfiles] = useState<UserProfileResponse[]>([]);
@@ -48,8 +49,8 @@ export const AdminDashboard: React.FC = () => {
         )
       );
       toast.success(`Estado actualizado a ${newStatus === 'active' ? 'Activo' : 'Inactivo'}`);
-    } catch {
-      toast.error('No se pudo actualizar el estado del usuario.');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'No se pudo actualizar el estado del usuario.'));
     } finally {
       setUpdatingId(null);
     }
