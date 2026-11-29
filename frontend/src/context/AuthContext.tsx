@@ -1,18 +1,38 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
 import { useNavigate } from "react-router-dom"
 import { getMe } from "../features/auth/services/userService"
 import { login as loginService } from "../features/auth/services/authService"
 import { getUserProfile } from "../features/profile/services/profileService"
+import type { UserPlan, UserPlanStatus } from "../types/profile"
 
-interface User {
+export interface User {
   id: string | number
   email: string
-  username?: string       // 👈 Añadido ya que la API lo devuelve
+  username?: string
   name?: string
   avatar_url?: string
-  role?: string           // 👈 Aquí recibes "nutritionist", "client", etc.
-  isNutritionist?: boolean 
+  role?: string
+  isNutritionist?: boolean
+  plan?: UserPlan
+  plan_status?: UserPlanStatus
+  plan_expires_at?: string | null
   [key: string]: unknown
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function getEffectiveUserPlan(user: User | null | undefined): UserPlan {
+  if (!user) return "free"
+  if (user.role === "admin") return "clinical"
+  const rawPlan = user.plan
+  if (rawPlan !== "pro" && rawPlan !== "clinical") return "free"
+  if (user.plan_status === "expired") return "free"
+  if (user.plan_expires_at) {
+    const expiresMs = Date.parse(user.plan_expires_at)
+    if (Number.isFinite(expiresMs) && expiresMs <= Date.now()) {
+      return "free"
+    }
+  }
+  return rawPlan
 }
 
 interface AuthContextType {
@@ -21,6 +41,7 @@ interface AuthContextType {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   logout: () => void
+  refreshUser: () => Promise<User | null>
   checkProfileAndNavigate: (currentUser: User) => Promise<void>
 }
 
@@ -58,6 +79,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     navigate("/dashboard")
   }
+
+  const refreshUser = useCallback(async (): Promise<User | null> => {
+    const token = localStorage.getItem("access_token")
+    if (!token) return null
+    try {
+      const me = await getMe()
+      setUser(me)
+      return me
+    } catch {
+      return null
+    }
+  }, [])
 
   useEffect(() => {
     async function loadUser() {
@@ -97,7 +130,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, login, logout, checkProfileAndNavigate }}>
+    <AuthContext.Provider
+      value={{ user, setUser, loading, login, logout, refreshUser, checkProfileAndNavigate }}
+    >
       {children}
     </AuthContext.Provider>
   )

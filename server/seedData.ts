@@ -57,6 +57,9 @@ export function createSeedDataset(): SeedDataset {
       nutritionist_id: null,
       first_name: "Carlos",
       last_name: "Mendoza",
+      plan: "clinical",
+      plan_status: "active",
+      plan_expires_at: null,
     },
     {
       id: 2,
@@ -69,6 +72,9 @@ export function createSeedDataset(): SeedDataset {
       nutritionist_id: 1,
       first_name: "María",
       last_name: "Pérez",
+      plan: "free",
+      plan_status: "active",
+      plan_expires_at: null,
     },
     {
       id: 3,
@@ -81,6 +87,9 @@ export function createSeedDataset(): SeedDataset {
       nutritionist_id: 1,
       first_name: "Andrey",
       last_name: "Burga",
+      plan: "pro",
+      plan_status: "active",
+      plan_expires_at: null,
     },
     {
       id: 4,
@@ -93,6 +102,9 @@ export function createSeedDataset(): SeedDataset {
       nutritionist_id: 1,
       first_name: "Lucía",
       last_name: "Quispe",
+      plan: "free",
+      plan_status: "active",
+      plan_expires_at: null,
     },
     {
       id: 5,
@@ -105,6 +117,9 @@ export function createSeedDataset(): SeedDataset {
       nutritionist_id: null,
       first_name: "Admin",
       last_name: "Kawsay",
+      plan: "clinical",
+      plan_status: "active",
+      plan_expires_at: null,
     },
   ];
 

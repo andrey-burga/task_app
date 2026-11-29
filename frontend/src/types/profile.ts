@@ -25,6 +25,9 @@ export interface AdminUserRow {
 
 
 
+export type UserPlan = 'free' | 'pro' | 'clinical';
+export type UserPlanStatus = 'active' | 'trialing' | 'expired';
+
 export interface UserResponse {
   id: number;
   username: string;
@@ -32,7 +35,9 @@ export interface UserResponse {
   role: 'client' | 'nutritionist' | 'admin' | string;
   avatar_url: string | null;
   status?: 'active' | 'inactive'; // Para el apagado lógico que manejaremos en el front
-
+  plan?: UserPlan;
+  plan_status?: UserPlanStatus;
+  plan_expires_at?: string | null;
 }
 
 export interface UserProfileResponse {

@@ -1,10 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { getApiErrorMessage } from "../../../api/client";
+import { getApiErrorMessage, parsePlanUpgradeError } from "../../../api/client";
+import { useUpgradeModal } from "../../billing/UpgradeModalContext";
 import { financeService } from "../services/financeService";
 
 export function useFinance() {
   const queryClient = useQueryClient();
+  const { openUpgradeModal } = useUpgradeModal();
 
   const invalidateFinance = () => {
     queryClient.invalidateQueries({ queryKey: ["finance"] });
@@ -33,7 +35,10 @@ export function useFinance() {
   const projectionsQuery = useQuery({
     queryKey: ["finance", "projections"],
     queryFn: financeService.getInstallmentProjections,
+    retry: false,
   });
+
+  const projectionsUpgradeError = parsePlanUpgradeError(projectionsQuery.error);
 
   const createAccountMutation = useMutation({
     mutationFn: financeService.createAccount,
@@ -42,6 +47,15 @@ export function useFinance() {
       toast.success("Cuenta creada correctamente.");
     },
     onError: (err) => {
+      const upgradeErr = parsePlanUpgradeError(err);
+      if (upgradeErr) {
+        openUpgradeModal({
+          requiredPlan: upgradeErr.requiredPlan,
+          feature: upgradeErr.feature || "finance_multiple_accounts",
+          reason: upgradeErr.detail,
+        });
+        return;
+      }
       toast.error(getApiErrorMessage(err, "No se pudo crear la cuenta."));
     },
   });
@@ -129,6 +143,8 @@ export function useFinance() {
     transactions: transactionsQuery.data ?? [],
     installments: installmentsQuery.data ?? [],
     projections: projectionsQuery.data ?? [],
+    projectionsLocked: Boolean(projectionsUpgradeError),
+    projectionsLockReason: projectionsUpgradeError?.detail ?? null,
     loading:
       accountsQuery.isLoading ||
       summaryQuery.isLoading ||

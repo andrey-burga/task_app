@@ -15,6 +15,7 @@ import type {
   FocusSessionRecord,
   FoodRecord,
   IAppRepository,
+  IAiUsageRepository,
   IAssessmentRepository,
   IFinanceRepository,
   IFoodRepository,
@@ -30,6 +31,8 @@ import type {
   TransactionRecord,
   UpdateUserInput,
   UpsertProfileInput,
+  UserPlan,
+  UserPlanStatus,
   UserProfileRecord,
   UserRecord,
   UserRole,
@@ -37,6 +40,7 @@ import type {
 } from "../store.js";
 import * as schema from "./schema.js";
 import {
+  aiDailyUsageTable,
   assessmentBreadthsTable,
   assessmentMeasurementsTable,
   assessmentPerimetersTable,
@@ -62,6 +66,13 @@ function normalizeSearchStr(s: string): string {
 }
 
 function mapUserRow(row: typeof usersTable.$inferSelect): UserRecord {
+  const rawPlan = row.plan;
+  const plan: UserPlan =
+    rawPlan === "pro" || rawPlan === "clinical" ? rawPlan : "free";
+  const rawPlanStatus = row.plan_status;
+  const planStatus: UserPlanStatus =
+    rawPlanStatus === "trialing" || rawPlanStatus === "expired" ? rawPlanStatus : "active";
+
   return {
     id: row.id,
     username: row.username,
@@ -73,6 +84,9 @@ function mapUserRow(row: typeof usersTable.$inferSelect): UserRecord {
     nutritionist_id: row.nutritionist_id ?? null,
     first_name: row.first_name ?? undefined,
     last_name: row.last_name ?? undefined,
+    plan,
+    plan_status: planStatus,
+    plan_expires_at: row.plan_expires_at ?? null,
   };
 }
 
@@ -129,8 +143,14 @@ const SCHEMA_STATEMENTS = [
     status TEXT NOT NULL DEFAULT 'active',
     nutritionist_id INTEGER,
     first_name TEXT,
-    last_name TEXT
+    last_name TEXT,
+    plan TEXT NOT NULL DEFAULT 'free',
+    plan_status TEXT NOT NULL DEFAULT 'active',
+    plan_expires_at TEXT
   )`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'free'`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_status TEXT NOT NULL DEFAULT 'active'`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_expires_at TEXT`,
   `CREATE TABLE IF NOT EXISTS user_profiles (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
@@ -293,6 +313,12 @@ const SCHEMA_STATEMENTS = [
     interest_rate DOUBLE PRECISION NOT NULL DEFAULT 0,
     start_date TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS ai_daily_usage (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_users_nutritionist_id ON users(nutritionist_id)`,
   `CREATE INDEX IF NOT EXISTS idx_tasks_user_id_created_at ON tasks(user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_focus_sessions_user_id_date ON focus_sessions(user_id, date)`,
@@ -301,6 +327,7 @@ const SCHEMA_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_financial_accounts_user_id ON financial_accounts(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_transactions_user_id_date ON transactions(user_id, date)`,
   `CREATE INDEX IF NOT EXISTS idx_installment_plans_user_id ON installment_plans(user_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_daily_usage_user_date ON ai_daily_usage(user_id, date)`,
 ];
 
 export class PostgresAppRepository implements IAppRepository {
@@ -315,6 +342,7 @@ export class PostgresAppRepository implements IAppRepository {
   readonly meals: IMealRepository;
   readonly assessments: IAssessmentRepository;
   readonly finance: IFinanceRepository;
+  readonly aiUsage: IAiUsageRepository;
 
   constructor(connectionString: string) {
     const requiresSsl =
@@ -404,6 +432,9 @@ export class PostgresAppRepository implements IAppRepository {
             nutritionist_id: input.nutritionist_id ?? null,
             first_name: input.first_name ?? null,
             last_name: input.last_name ?? null,
+            plan: input.plan ?? "free",
+            plan_status: input.plan_status ?? "active",
+            plan_expires_at: input.plan_expires_at ?? null,
           })
           .returning();
         return mapUserRow(inserted);
@@ -418,6 +449,9 @@ export class PostgresAppRepository implements IAppRepository {
         if (patch.role !== undefined) values.role = patch.role;
         if (patch.status !== undefined) values.status = patch.status;
         if (patch.nutritionist_id !== undefined) values.nutritionist_id = patch.nutritionist_id;
+        if (patch.plan !== undefined) values.plan = patch.plan;
+        if (patch.plan_status !== undefined) values.plan_status = patch.plan_status;
+        if (patch.plan_expires_at !== undefined) values.plan_expires_at = patch.plan_expires_at;
 
         if (Object.keys(values).length === 0) {
           return this.users.findById(id);
@@ -933,6 +967,30 @@ export class PostgresAppRepository implements IAppRepository {
         return deleted.length > 0;
       },
     };
+
+    this.aiUsage = {
+      getDailyCount: async (userId, date) => {
+        await this.ensureInitialized();
+        const rows = await this.db
+          .select()
+          .from(aiDailyUsageTable)
+          .where(and(eq(aiDailyUsageTable.user_id, userId), eq(aiDailyUsageTable.date, date)))
+          .limit(1);
+        return rows[0]?.count ?? 0;
+      },
+      incrementDailyCount: async (userId, date) => {
+        await this.ensureInitialized();
+        const [saved] = await this.db
+          .insert(aiDailyUsageTable)
+          .values({ user_id: userId, date, count: 1 })
+          .onConflictDoUpdate({
+            target: [aiDailyUsageTable.user_id, aiDailyUsageTable.date],
+            set: { count: sql`${aiDailyUsageTable.count} + 1` },
+          })
+          .returning({ count: aiDailyUsageTable.count });
+        return saved?.count ?? 1;
+      },
+    };
   }
 
   async checkHealth(): Promise<{ connected: boolean; tables: string[] }> {
@@ -982,6 +1040,9 @@ export class PostgresAppRepository implements IAppRepository {
               nutritionist_id: u.nutritionist_id,
               first_name: u.first_name ?? null,
               last_name: u.last_name ?? null,
+              plan: u.plan,
+              plan_status: u.plan_status,
+              plan_expires_at: u.plan_expires_at,
             }))
           );
           await tx.insert(userProfilesTable).values(seed.profiles);
@@ -1035,12 +1096,21 @@ export class PostgresAppRepository implements IAppRepository {
           "financial_accounts",
           "transactions",
           "installment_plans",
+          "ai_daily_usage",
         ];
         for (const table of tablesWithSerial) {
           await client.query(
             `SELECT setval(pg_get_serial_sequence('${table}', 'id'), COALESCE((SELECT MAX(id) FROM ${table}), 1), true)`
           );
         }
+      } else {
+        // Idempotent showcase plan & role sync for protected demo accounts
+        await client.query(
+          `UPDATE users SET role = 'client', plan = 'pro', plan_status = 'active' WHERE lower(email) = 'cliente@kawsay.app' AND (role <> 'client' OR plan = 'free')`
+        );
+        await client.query(
+          `UPDATE users SET plan = 'clinical', plan_status = 'active' WHERE lower(email) IN ('nutri@kawsay.app', 'admin@kawsay.app') AND plan = 'free'`
+        );
       }
     } finally {
       client.release();

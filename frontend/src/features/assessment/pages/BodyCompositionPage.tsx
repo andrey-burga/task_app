@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { Calendar, ClipboardList, Scale, TrendingDown, Activity, Download } from "lucide-react";
-import { useAuth } from "../../../context/AuthContext";
+import { Calendar, ClipboardList, Scale, TrendingDown, Activity, Download, Lock, Sparkles } from "lucide-react";
+import { getEffectiveUserPlan, useAuth } from "../../../context/AuthContext";
+import { parsePlanUpgradeError } from "../../../api/client";
+import { useUpgradeModal } from "../../billing/UpgradeModalContext";
 import { assessmentService, type DynamicReportResponse } from "../services/assessments";
 import type { Assessment } from "../types/assessment";
 import type { AssessmentResultData } from "../components/ResultsSummary";
@@ -11,6 +13,8 @@ import { BodyCompositionTrendChart } from "../components/BodyCompositionTrendCha
 
 export default function BodyCompositionPage() {
   const { user } = useAuth();
+  const { openUpgradeModal } = useUpgradeModal();
+  const isFreeClient = getEffectiveUserPlan(user) === "free" && user?.role === "client";
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [results, setResults] = useState<Array<AssessmentResultData & { assessment_id: number }>>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -87,7 +91,16 @@ export default function BodyCompositionPage() {
         selectedId
       );
       toast.success("Reporte PDF descargado.");
-    } catch {
+    } catch (err) {
+      const upgradeErr = parsePlanUpgradeError(err);
+      if (upgradeErr) {
+        openUpgradeModal({
+          requiredPlan: upgradeErr.requiredPlan,
+          feature: upgradeErr.feature || "client_pdf_export",
+          reason: upgradeErr.detail,
+        });
+        return;
+      }
       toast.error("No se pudo descargar el reporte PDF.");
     } finally {
       setDownloadingPdf(false);
@@ -128,13 +141,25 @@ export default function BodyCompositionPage() {
               <Calendar className="w-4 h-4 text-slate-400" />
               <select
                 value={selectedId ?? ""}
-                onChange={(e) => setSelectedId(Number(e.target.value))}
+                onChange={(e) => {
+                  const nextId = Number(e.target.value);
+                  if (isFreeClient && assessments[0] && nextId !== assessments[0].id) {
+                    openUpgradeModal({
+                      requiredPlan: "pro",
+                      feature: "somatochart_history",
+                      reason:
+                        "El historial completo de evaluaciones ISAK y trayectoria en Somatocarta está disponible en Kawsay Pro.",
+                    });
+                    return;
+                  }
+                  setSelectedId(nextId);
+                }}
                 aria-label="Seleccionar evaluación ISAK"
                 className="text-xs font-semibold text-slate-700 bg-transparent outline-none cursor-pointer"
               >
                 {assessments.map((a, idx) => (
                   <option key={a.id} value={a.id}>
-                    {idx === 0 ? "Más reciente · " : `Sesión #${assessments.length - idx} · `}
+                    {idx === 0 ? "Más reciente · " : `Sesión #${assessments.length - idx} ${isFreeClient ? "(Pro) " : ""}· `}
                     {a.measured_at
                       ? new Date(a.measured_at).toLocaleDateString("es-ES", {
                           day: "2-digit",
@@ -153,7 +178,7 @@ export default function BodyCompositionPage() {
               disabled={downloadingPdf || !selectedId}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
+              {isFreeClient ? <Lock className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
               <span>{downloadingPdf ? "Generando PDF..." : "Descargar PDF"}</span>
             </button>
           </div>
@@ -224,7 +249,7 @@ export default function BodyCompositionPage() {
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
             <div className="xl:col-span-6">
               <Somatochart
-                assessments={assessments}
+                assessments={isFreeClient ? assessments.slice(0, 1) : assessments}
                 resultsByAssessmentId={resultMap}
                 activeAssessmentId={selectedId}
                 onSelectAssessment={(id) => setSelectedId(id)}
@@ -232,10 +257,58 @@ export default function BodyCompositionPage() {
             </div>
 
             <div className="xl:col-span-6">
-              <BodyCompositionTrendChart
-                assessments={assessments}
-                resultsByAssessmentId={resultMap}
-              />
+              {isFreeClient && assessments.length > 1 ? (
+                <div className="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">
+                        Evolución Histórica ISAK
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Comparativa de peso, masa magra, masa grasa y trayectoria en Somatocarta ({assessments.length} sesiones)
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 px-2.5 py-1 rounded-lg shrink-0">
+                      <Lock className="w-3 h-3" />
+                      <span>Pro</span>
+                    </span>
+                  </div>
+
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 p-8 text-center space-y-3">
+                    <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 text-emerald-700 flex items-center justify-center mx-auto">
+                      <Lock className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-bold text-slate-900">
+                        Historial completo de recomposición bloqueado
+                      </p>
+                      <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                        En el plan Esencial puedes consultar tu evaluación más reciente. Activa Kawsay Pro para visualizar tu trayectoria completa entre consultas y exportar reportes PDF.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openUpgradeModal({
+                          requiredPlan: "pro",
+                          feature: "somatochart_history",
+                          reason:
+                            "Visualiza la trayectoria completa de tu Somatocarta, curvas de recomposición y reportes PDF con Kawsay Pro.",
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Desbloquear con Kawsay Pro</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <BodyCompositionTrendChart
+                  assessments={assessments}
+                  resultsByAssessmentId={resultMap}
+                />
+              )}
             </div>
           </div>
 

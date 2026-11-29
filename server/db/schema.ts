@@ -6,6 +6,7 @@ import {
   pgTable,
   serial,
   text,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const usersTable = pgTable(
@@ -21,6 +22,9 @@ export const usersTable = pgTable(
     nutritionist_id: integer("nutritionist_id"),
     first_name: text("first_name"),
     last_name: text("last_name"),
+    plan: text("plan").notNull().default("free"),
+    plan_status: text("plan_status").notNull().default("active"),
+    plan_expires_at: text("plan_expires_at"),
   },
   (t) => [index("idx_users_nutritionist_id").on(t.nutritionist_id)]
 );
@@ -267,4 +271,17 @@ export const installmentPlansTable = pgTable(
     start_date: text("start_date").notNull(),
   },
   (t) => [index("idx_installment_plans_user_id").on(t.user_id)]
+);
+
+export const aiDailyUsageTable = pgTable(
+  "ai_daily_usage",
+  {
+    id: serial("id").primaryKey(),
+    user_id: integer("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    date: text("date").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [uniqueIndex("idx_ai_daily_usage_user_date").on(t.user_id, t.date)]
 );

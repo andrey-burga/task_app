@@ -26,6 +26,8 @@ import {
   type MealEntryRecord,
   type TaskCategory,
   type TaskPriority,
+  type UserPlan,
+  type UserPlanStatus,
   type UserRecord,
   type UserRole,
   type UserStatus,
@@ -200,6 +202,33 @@ function requireRole(...roles: UserRole[]): RequestHandler {
     }
     return next();
   };
+}
+
+function getEffectivePlan(user: UserRecord): UserPlan {
+  if (user.role === "admin") return "clinical";
+  if (user.plan === "free") return "free";
+  if (user.plan_status === "expired") return "free";
+  if (user.plan_expires_at) {
+    const expiresMs = Date.parse(user.plan_expires_at);
+    if (Number.isFinite(expiresMs) && expiresMs <= Date.now()) {
+      return "free";
+    }
+  }
+  return user.plan;
+}
+
+function sendPlanUpgradeError(
+  res: Response,
+  requiredPlan: "pro" | "clinical",
+  feature: string,
+  detail: string
+) {
+  return res.status(402).json({
+    detail,
+    code: "PLAN_UPGRADE_REQUIRED",
+    requiredPlan,
+    feature,
+  });
 }
 
 function canAccessPatientData(currentUser: UserRecord, patient: UserRecord): boolean {
@@ -510,6 +539,17 @@ async function startServer() {
       if (caller && DEMO_USER_EMAILS.has(caller.email.toLowerCase())) {
         return res.status(403).json({ detail: DEMO_READ_ONLY_MESSAGE });
       }
+      if (caller?.role === "nutritionist" && getEffectivePlan(caller) !== "clinical") {
+        const assignedPatients = await appStore.users.findByNutritionistId(caller.id);
+        if (assignedPatients.length >= 2) {
+          return sendPlanUpgradeError(
+            res,
+            "clinical",
+            "nutritionist_patients_limit",
+            "Tu plan actual permite gestionar hasta 2 pacientes activos. Activa Kawsay Clínico para añadir pacientes ilimitados."
+          );
+        }
+      }
       let assignedRole: UserRole = "client";
       if (caller?.role === "admin" && (role === "nutritionist" || role === "admin" || role === "client")) {
         assignedRole = role;
@@ -520,6 +560,9 @@ async function startServer() {
         email: cleanEmail,
         passwordHash: bcrypt.hashSync(rawPassword, 10),
         role: assignedRole,
+        plan: "free",
+        plan_status: "active",
+        plan_expires_at: null,
       });
 
       return res.status(201).json(sanitizeUser(newUser));
@@ -664,6 +707,18 @@ async function startServer() {
         return res.status(409).json({ detail: "El nombre de usuario ya está en uso." });
       }
 
+      if (req.currentUser!.role === "nutritionist" && getEffectivePlan(req.currentUser!) !== "clinical") {
+        const assignedPatients = await appStore.users.findByNutritionistId(req.currentUser!.id);
+        if (assignedPatients.length >= 2) {
+          return sendPlanUpgradeError(
+            res,
+            "clinical",
+            "nutritionist_patients_limit",
+            "Tu plan actual permite gestionar hasta 2 pacientes activos. Activa Kawsay Clínico para ampliar tu cartera."
+          );
+        }
+      }
+
       const assignedRole: UserRole =
         req.currentUser!.role === "admin" && (role === "nutritionist" || role === "admin" || role === "client")
           ? role
@@ -675,6 +730,9 @@ async function startServer() {
         email: cleanEmail,
         passwordHash: bcrypt.hashSync(rawPassword, 10),
         role: assignedRole,
+        plan: "free",
+        plan_status: "active",
+        plan_expires_at: null,
       });
       return res.status(201).json(sanitizeUser(newUser));
     })
@@ -708,7 +766,7 @@ async function startServer() {
         return res.status(403).json({ detail: "No tienes permiso para modificar este usuario." });
       }
 
-      const { username, email, avatar_url, role } = req.body || {};
+      const { username, email, avatar_url, role, plan, plan_status, plan_expires_at } = req.body || {};
       const patch: Partial<UserRecord> = {};
 
       if (username !== undefined && username !== null) {
@@ -749,6 +807,29 @@ async function startServer() {
         patch.role = role as UserRole;
       }
 
+      if (plan !== undefined || plan_status !== undefined || plan_expires_at !== undefined) {
+        if (req.currentUser!.role !== "admin") {
+          return res
+            .status(403)
+            .json({ detail: "Solo un administrador puede modificar la suscripción." });
+        }
+        if (plan !== undefined) {
+          if (!["free", "pro", "clinical"].includes(String(plan))) {
+            return res.status(400).json({ detail: "Plan inválido (free, pro, clinical)." });
+          }
+          patch.plan = plan as UserPlan;
+        }
+        if (plan_status !== undefined) {
+          if (!["active", "trialing", "expired"].includes(String(plan_status))) {
+            return res.status(400).json({ detail: "Estado de plan inválido." });
+          }
+          patch.plan_status = plan_status as UserPlanStatus;
+        }
+        if (plan_expires_at !== undefined) {
+          patch.plan_expires_at = plan_expires_at === null ? null : String(plan_expires_at);
+        }
+      }
+
       const updated = await appStore.users.update(userId, patch);
       return res.json(sanitizeUser(updated!));
     })
@@ -771,6 +852,43 @@ async function startServer() {
       const updated = await appStore.users.update(userId, { status: status as UserStatus });
       return res.json({
         message: "Estado actualizado correctamente",
+        user: sanitizeUser(updated!),
+      });
+    })
+  );
+
+  usersRouter.patch(
+    "/:user_id/subscription",
+    requireAuth,
+    preventDemoMutation,
+    requireRole("admin"),
+    asyncHandler(async (req, res) => {
+      const userId = parsePositiveInt(req.params.user_id, "user_id");
+      const user = await appStore.users.findById(userId);
+      if (!user) return res.status(404).json({ detail: "Usuario no encontrado" });
+
+      const { plan, plan_status, plan_expires_at } = req.body || {};
+      const patch: Partial<UserRecord> = {};
+
+      if (plan !== undefined) {
+        if (!["free", "pro", "clinical"].includes(String(plan))) {
+          return res.status(400).json({ detail: "Plan inválido (free, pro, clinical)." });
+        }
+        patch.plan = plan as UserPlan;
+      }
+      if (plan_status !== undefined) {
+        if (!["active", "trialing", "expired"].includes(String(plan_status))) {
+          return res.status(400).json({ detail: "Estado de plan inválido." });
+        }
+        patch.plan_status = plan_status as UserPlanStatus;
+      }
+      if (plan_expires_at !== undefined) {
+        patch.plan_expires_at = plan_expires_at === null ? null : String(plan_expires_at);
+      }
+
+      const updated = await appStore.users.update(userId, patch);
+      return res.json({
+        message: "Suscripción actualizada correctamente",
         user: sanitizeUser(updated!),
       });
     })
@@ -1827,6 +1945,22 @@ async function startServer() {
           .json({ detail: "Solo puedes asignar cuentas con rol de paciente." });
       }
 
+      if (
+        req.currentUser!.role === "nutritionist" &&
+        patient.nutritionist_id !== req.currentUser!.id &&
+        getEffectivePlan(req.currentUser!) !== "clinical"
+      ) {
+        const assignedPatients = await appStore.users.findByNutritionistId(req.currentUser!.id);
+        if (assignedPatients.length >= 2) {
+          return sendPlanUpgradeError(
+            res,
+            "clinical",
+            "nutritionist_patients_limit",
+            "Tu plan actual permite gestionar hasta 2 pacientes activos. Activa Kawsay Clínico para pacientes ilimitados."
+          );
+        }
+      }
+
       const updated = await appStore.users.update(patient.id, {
         nutritionist_id: req.currentUser!.id,
       });
@@ -1937,6 +2071,24 @@ async function startServer() {
         return res.status(403).json({ detail: "No tienes permiso para descargar este reporte." });
       }
 
+      const effectivePlan = getEffectivePlan(req.currentUser!);
+      if (req.currentUser!.role === "nutritionist" && effectivePlan !== "clinical") {
+        return sendPlanUpgradeError(
+          res,
+          "clinical",
+          "clinical_pdf_export",
+          "La exportación de reportes clínicos ISAK en PDF requiere Kawsay Clínico."
+        );
+      }
+      if (req.currentUser!.role === "client" && effectivePlan === "free") {
+        return sendPlanUpgradeError(
+          res,
+          "pro",
+          "client_pdf_export",
+          "Descarga tus reportes antropométricos ISAK en PDF con Kawsay Pro."
+        );
+      }
+
       const candidates = await appStore.assessments.findByPatientId(patientId);
       const target = assessmentId ? candidates.find((a) => a.id === assessmentId) : candidates[0];
       if (!target) {
@@ -1974,6 +2126,18 @@ async function startServer() {
     requireAuth,
     preventDemoMutation,
     asyncHandler(async (req: AuthRequest, res) => {
+      if (getEffectivePlan(req.currentUser!) === "free") {
+        const existingAccounts = await appStore.finance.findAccountsByUserId(req.currentUser!.id);
+        if (existingAccounts.length >= 1) {
+          return sendPlanUpgradeError(
+            res,
+            "pro",
+            "finance_multiple_accounts",
+            "El plan Esencial incluye 1 cuenta financiera. Mejora a Kawsay Pro para gestionar cuentas ilimitadas."
+          );
+        }
+      }
+
       const { name, type, balance, credit_limit } = req.body || {};
       const cleanName = String(name || "").trim();
       if (!cleanName) {
@@ -2255,6 +2419,14 @@ async function startServer() {
     "/installments/projections",
     requireAuth,
     asyncHandler(async (req: AuthRequest, res) => {
+      if (getEffectivePlan(req.currentUser!) === "free") {
+        return sendPlanUpgradeError(
+          res,
+          "pro",
+          "finance_installment_projections",
+          "Las proyecciones de cuotas a 6 meses están disponibles en Kawsay Pro."
+        );
+      }
       const plans = await appStore.finance.findInstallmentsByUserId(req.currentUser!.id);
       const monthNames = [
         "Ene",
@@ -2340,9 +2512,23 @@ async function startServer() {
     requireAuth,
     asyncHandler(async (req: AuthRequest, res) => {
       const userId = req.currentUser!.id;
+      const effectivePlan = getEffectivePlan(req.currentUser!);
+      const usageDate = new Date().toISOString().split("T")[0];
+      if (effectivePlan === "free") {
+        const usedToday = await appStore.aiUsage.getDailyCount(userId, usageDate);
+        if (usedToday >= 2) {
+          return sendPlanUpgradeError(
+            res,
+            "pro",
+            "ai_copilot_daily_limit",
+            "Has utilizado tus 2 consultas gratuitas de hoy con el Copiloto IA. Mejora a Kawsay Pro para acceso ilimitado."
+          );
+        }
+      }
+
       const dateStr = req.body?.date
         ? String(req.body.date).trim()
-        : new Date().toISOString().split("T")[0];
+        : usageDate;
       if (!isValidIsoDateOnly(dateStr)) {
         return res.status(400).json({ detail: "Formato de fecha inválido (YYYY-MM-DD)." });
       }
@@ -2374,6 +2560,9 @@ async function startServer() {
           preferredMealType,
           preferenceNote,
         });
+        if (effectivePlan === "free") {
+          await appStore.aiUsage.incrementDailyCount(userId, usageDate);
+        }
         return res.json(result);
       } catch (err) {
         if (err instanceof AiCopilotUpstreamError) {
@@ -2389,9 +2578,23 @@ async function startServer() {
     requireAuth,
     asyncHandler(async (req: AuthRequest, res) => {
       const userId = req.currentUser!.id;
+      const effectivePlan = getEffectivePlan(req.currentUser!);
+      const usageDate = new Date().toISOString().split("T")[0];
+      if (effectivePlan === "free") {
+        const usedToday = await appStore.aiUsage.getDailyCount(userId, usageDate);
+        if (usedToday >= 2) {
+          return sendPlanUpgradeError(
+            res,
+            "pro",
+            "ai_copilot_daily_limit",
+            "Has utilizado tus 2 consultas gratuitas de hoy con el Copiloto IA. Mejora a Kawsay Pro para acceso ilimitado."
+          );
+        }
+      }
+
       const dateStr = req.body?.date
         ? String(req.body.date).trim()
-        : new Date().toISOString().split("T")[0];
+        : usageDate;
       if (!isValidIsoDateOnly(dateStr)) {
         return res.status(400).json({ detail: "Formato de fecha inválido (YYYY-MM-DD)." });
       }
@@ -2423,6 +2626,9 @@ async function startServer() {
           latestResult,
           todayFocusMinutes,
         });
+        if (effectivePlan === "free") {
+          await appStore.aiUsage.incrementDailyCount(userId, usageDate);
+        }
         return res.json(plan);
       } catch (err) {
         if (err instanceof AiCopilotUpstreamError) {
@@ -2434,6 +2640,68 @@ async function startServer() {
   );
 
   app.use("/ai", aiRouter);
+
+  // ==========================================
+  // BILLING & SUBSCRIPTION ROUTES (/billing)
+  // ==========================================
+  const billingRouter = express.Router();
+
+  billingRouter.get(
+    "/status",
+    requireAuth,
+    asyncHandler(async (req: AuthRequest, res) => {
+      const user = req.currentUser!;
+      const effectivePlan = getEffectivePlan(user);
+      const todayStr = new Date().toISOString().split("T")[0];
+      const aiUsedToday = await appStore.aiUsage.getDailyCount(user.id, todayStr);
+      return res.json({
+        plan: user.plan,
+        effective_plan: effectivePlan,
+        plan_status: user.plan_status,
+        plan_expires_at: user.plan_expires_at,
+        ai_used_today: aiUsedToday,
+        ai_daily_limit: effectivePlan === "free" ? 2 : null,
+      });
+    })
+  );
+
+  billingRouter.post(
+    "/activate-trial",
+    requireAuth,
+    preventDemoMutation,
+    asyncHandler(async (req: AuthRequest, res) => {
+      const user = req.currentUser!;
+      const effectivePlan = getEffectivePlan(user);
+      if (effectivePlan !== "free" || user.plan_expires_at !== null) {
+        return res.status(400).json({
+          detail: "Tu cuenta ya utilizó la prueba gratuita o cuenta con un plan activo.",
+        });
+      }
+
+      const requestedPlan = req.body?.plan;
+      let targetPlan: UserPlan = user.role === "nutritionist" ? "clinical" : "pro";
+      if (requestedPlan === "pro" || requestedPlan === "clinical") {
+        targetPlan = requestedPlan;
+      }
+
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const updated = await appStore.users.update(user.id, {
+        plan: targetPlan,
+        plan_status: "trialing",
+        plan_expires_at: expiresAt,
+      });
+
+      return res.json({
+        message:
+          targetPlan === "clinical"
+            ? "¡Prueba gratuita de 7 días de Kawsay Clínico activada!"
+            : "¡Prueba gratuita de 7 días de Kawsay Pro activada!",
+        user: sanitizeUser(updated!),
+      });
+    })
+  );
+
+  app.use("/billing", billingRouter);
 
   // Global error handler
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

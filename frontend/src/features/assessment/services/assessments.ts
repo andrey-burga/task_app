@@ -122,22 +122,35 @@ export const assessmentService = {
     patientName: string,
     assessmentId?: number
   ): Promise<void> {
-    const response = await api.get(`/assessments/patient/${patientId}/pdf-report`, {
-      params: assessmentId ? { assessment_id: assessmentId } : undefined,
-      responseType: "blob",
-    });
-    const blob = new Blob([response.data], { type: "application/pdf" });
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    const safeName = patientName.replace(/\s+/g, "_");
-    link.setAttribute(
-      "download",
-      `Reporte_ISAK_${safeName}${assessmentId ? `_${assessmentId}` : ""}.pdf`
-    );
-    document.body.appendChild(link);
-    link.click();
-    link.parentNode?.removeChild(link);
-    window.URL.revokeObjectURL(url);
+    try {
+      const response = await api.get(`/assessments/patient/${patientId}/pdf-report`, {
+        params: assessmentId ? { assessment_id: assessmentId } : undefined,
+        responseType: "blob",
+      });
+      const blob = new Blob([response.data], { type: "application/pdf" });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      const safeName = patientName.replace(/\s+/g, "_");
+      link.setAttribute(
+        "download",
+        `Reporte_ISAK_${safeName}${assessmentId ? `_${assessmentId}` : ""}.pdf`
+      );
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode?.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      const errObj = err as { response?: { data?: unknown } };
+      if (errObj?.response?.data instanceof Blob) {
+        try {
+          const text = await errObj.response.data.text();
+          errObj.response.data = JSON.parse(text);
+        } catch {
+          // Keep original error if blob is not JSON
+        }
+      }
+      throw err;
+    }
   },
 };

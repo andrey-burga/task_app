@@ -7,6 +7,36 @@ export const api = axios.create({
   baseURL: API_URL,
 });
 
+export interface PlanUpgradeErrorPayload {
+  detail: string;
+  code: "PLAN_UPGRADE_REQUIRED";
+  requiredPlan: "pro" | "clinical";
+  feature?: string;
+}
+
+export function parsePlanUpgradeError(error: unknown): PlanUpgradeErrorPayload | null {
+  const errObj = error as {
+    response?: { status?: number; data?: Record<string, unknown> };
+  };
+  const data = errObj?.response?.data;
+  if (
+    data &&
+    typeof data === "object" &&
+    data.code === "PLAN_UPGRADE_REQUIRED"
+  ) {
+    return {
+      detail:
+        typeof data.detail === "string" && data.detail.trim()
+          ? data.detail
+          : "Esta función requiere mejorar tu plan.",
+      code: "PLAN_UPGRADE_REQUIRED",
+      requiredPlan: data.requiredPlan === "clinical" ? "clinical" : "pro",
+      feature: typeof data.feature === "string" ? data.feature : undefined,
+    };
+  }
+  return null;
+}
+
 export function getApiErrorMessage(error: unknown, fallback: string): string {
   const errObj = error as {
     response?: { data?: { detail?: unknown; message?: unknown } };

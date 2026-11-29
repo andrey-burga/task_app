@@ -1,5 +1,5 @@
 import { api } from "../../../api/client";
-import type { UserProfileResponse } from "../../../types/profile";
+import type { UserPlan, UserPlanStatus, UserProfileResponse, UserResponse } from "../../../types/profile";
 import type { MealsResponse } from "../../../types/meal";
 
 export interface FoodCatalogItem {
@@ -55,6 +55,21 @@ export const adminService = {
     const response = await api.patch<{ id: number; role: UserRoleOption }>(
       `/users/${userId}`,
       { role }
+    );
+    return response.data;
+  },
+
+  updateUserSubscription: async (
+    userId: number,
+    payload: {
+      plan?: UserPlan;
+      plan_status?: UserPlanStatus;
+      plan_expires_at?: string | null;
+    }
+  ): Promise<{ message: string; user: UserResponse }> => {
+    const response = await api.patch<{ message: string; user: UserResponse }>(
+      `/users/${userId}/subscription`,
+      payload
     );
     return response.data;
   },

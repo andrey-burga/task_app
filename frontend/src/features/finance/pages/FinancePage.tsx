@@ -10,7 +10,11 @@ import {
   CheckCircle2,
   Landmark,
   Filter,
+  Lock,
+  Sparkles,
 } from "lucide-react";
+import { getEffectiveUserPlan, useAuth } from "../../../context/AuthContext";
+import { useUpgradeModal } from "../../billing/UpgradeModalContext";
 import { useFinance } from "../hooks/useFinance";
 
 const ACCOUNT_TYPE_LABELS: Record<string, string> = {
@@ -28,6 +32,10 @@ const formatCurrency = (amount: number): string =>
   }).format(amount);
 
 export default function FinancePage() {
+  const { user } = useAuth();
+  const { openUpgradeModal } = useUpgradeModal();
+  const isFreePlan = getEffectiveUserPlan(user) === "free";
+
   const {
     accounts,
     totalBalance,
@@ -35,6 +43,8 @@ export default function FinancePage() {
     transactions,
     installments,
     projections,
+    projectionsLocked,
+    projectionsLockReason,
     loading,
     createAccount,
     deleteAccount,
@@ -91,16 +101,20 @@ export default function FinancePage() {
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accName.trim()) return;
-    await createAccount({
-      name: accName.trim(),
-      type: accType,
-      balance: Number(accBalance || 0),
-      credit_limit: accType === "credit" && accCreditLimit ? Number(accCreditLimit) : null,
-    });
-    setAccName("");
-    setAccBalance("");
-    setAccCreditLimit("");
-    setShowAccountForm(false);
+    try {
+      await createAccount({
+        name: accName.trim(),
+        type: accType,
+        balance: Number(accBalance || 0),
+        credit_limit: accType === "credit" && accCreditLimit ? Number(accCreditLimit) : null,
+      });
+      setAccName("");
+      setAccBalance("");
+      setAccCreditLimit("");
+      setShowAccountForm(false);
+    } catch {
+      // Handled by useFinance mutation onError (including 402 upgrade modal)
+    }
   };
 
   const handleCreateTransaction = async (e: React.FormEvent) => {
@@ -167,10 +181,25 @@ export default function FinancePage() {
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setShowAccountForm((v) => !v)}
+            onClick={() => {
+              if (isFreePlan && accounts.length >= 1) {
+                openUpgradeModal({
+                  requiredPlan: "pro",
+                  feature: "finance_multiple_accounts",
+                  reason:
+                    "El plan Esencial incluye 1 cuenta financiera. Mejora a Kawsay Pro para gestionar cuentas y tarjetas ilimitadas.",
+                });
+                return;
+              }
+              setShowAccountForm((v) => !v);
+            }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
           >
-            <Landmark className="w-4 h-4 text-slate-500" />
+            {isFreePlan && accounts.length >= 1 ? (
+              <Lock className="w-3.5 h-3.5 text-amber-600" />
+            ) : (
+              <Landmark className="w-4 h-4 text-slate-500" />
+            )}
             <span>Nueva Cuenta</span>
           </button>
           <button
@@ -729,14 +758,53 @@ export default function FinancePage() {
         </div>
 
         <div className="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-4">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">Proyección de Cuotas (6 meses)</h2>
-            <p className="text-xs text-slate-500">
-              Compromiso mensual estimado según planes activos
-            </p>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Proyección de Cuotas (6 meses)</h2>
+              <p className="text-xs text-slate-500">
+                Compromiso mensual estimado según planes activos
+              </p>
+            </div>
+            {projectionsLocked && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 px-2.5 py-1 rounded-lg shrink-0">
+                <Lock className="w-3 h-3" />
+                <span>Pro</span>
+              </span>
+            )}
           </div>
 
-          {projections.length === 0 ? (
+          {projectionsLocked ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 p-6 text-center space-y-3">
+              <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 text-emerald-700 flex items-center justify-center mx-auto">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-slate-900">
+                  Proyección financiera a 6 meses bloqueada
+                </p>
+                <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                  {projectionsLockReason ||
+                    "Anticipa tus cuotas mensuales futuras con Kawsay Pro."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  openUpgradeModal({
+                    requiredPlan: "pro",
+                    feature: "finance_installment_projections",
+                    reason:
+                      projectionsLockReason ||
+                      "Las proyecciones de cuotas a 6 meses están disponibles en Kawsay Pro.",
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Desbloquear con Kawsay Pro</span>
+              </button>
+            </div>
+          ) : projections.length === 0 ? (
             <p className="text-xs text-slate-500 py-6 text-center border border-dashed border-slate-200 rounded-xl">
               Sin cuotas pendientes proyectadas.
             </p>

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { api } from '../../../api/client';
+import { api, parsePlanUpgradeError } from '../../../api/client';
+import { getEffectiveUserPlan, useAuth } from '../../../context/AuthContext';
+import { useUpgradeModal } from '../../billing/UpgradeModalContext';
 import { AxiosError } from 'axios';
 import {
   Users,
@@ -16,6 +18,7 @@ import {
   CheckCircle2,
   Link as LinkIcon,
   UserCheck,
+  Lock,
 } from 'lucide-react';
 
 interface Patient {
@@ -35,6 +38,10 @@ interface ApiErrorResponse {
 }
 
 export const PatientsView: React.FC<PatientsViewProps> = ({ onSelectPatient, onViewHistory }) => {
+  const { user } = useAuth();
+  const { openUpgradeModal } = useUpgradeModal();
+  const isClinicalUnlocked = user?.role === 'admin' || getEffectiveUserPlan(user) === 'clinical';
+
   const [patients, setPatients] = useState<Patient[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
@@ -144,6 +151,16 @@ export const PatientsView: React.FC<PatientsViewProps> = ({ onSelectPatient, onV
         setSuccessMessage(null);
       }, 1200);
     } catch (err: unknown) {
+      const upgradeErr = parsePlanUpgradeError(err);
+      if (upgradeErr) {
+        setShowModal(false);
+        openUpgradeModal({
+          requiredPlan: upgradeErr.requiredPlan,
+          feature: upgradeErr.feature || 'nutritionist_patients_limit',
+          reason: upgradeErr.detail,
+        });
+        return;
+      }
       const errorObj = err as AxiosError<ApiErrorResponse>;
       setModalError(
         errorObj.response?.data?.detail ||
@@ -189,13 +206,26 @@ export const PatientsView: React.FC<PatientsViewProps> = ({ onSelectPatient, onV
         <button
           type="button"
           onClick={() => {
+            if (!isClinicalUnlocked && patients.length >= 2) {
+              openUpgradeModal({
+                requiredPlan: 'clinical',
+                feature: 'nutritionist_patients_limit',
+                reason:
+                  'Tu plan actual permite gestionar hasta 2 pacientes activos. Activa Kawsay Clínico para ampliar tu cartera sin límites.',
+              });
+              return;
+            }
             setModalError(null);
             setSuccessMessage(null);
             setShowModal(true);
           }}
           className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
         >
-          <UserPlus className="w-4 h-4" />
+          {!isClinicalUnlocked && patients.length >= 2 ? (
+            <Lock className="w-4 h-4" />
+          ) : (
+            <UserPlus className="w-4 h-4" />
+          )}
           <span>Inscribir / Asociar</span>
         </button>
       </div>
@@ -368,7 +398,24 @@ export const PatientsView: React.FC<PatientsViewProps> = ({ onSelectPatient, onV
                         link.parentNode?.removeChild(link);
                         window.URL.revokeObjectURL(url);
                         toast.success('Reporte PDF descargado');
-                      } catch {
+                      } catch (err) {
+                        const errObj = err as { response?: { data?: unknown } };
+                        if (errObj?.response?.data instanceof Blob) {
+                          try {
+                            errObj.response.data = JSON.parse(await errObj.response.data.text());
+                          } catch {
+                            // ignore
+                          }
+                        }
+                        const upgradeErr = parsePlanUpgradeError(err);
+                        if (upgradeErr) {
+                          openUpgradeModal({
+                            requiredPlan: upgradeErr.requiredPlan,
+                            feature: upgradeErr.feature || 'clinical_pdf_export',
+                            reason: upgradeErr.detail,
+                          });
+                          return;
+                        }
                         toast.error('No se pudo descargar el PDF de esta evaluación.');
                       }
                     }}

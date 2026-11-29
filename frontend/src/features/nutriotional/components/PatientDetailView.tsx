@@ -14,6 +14,8 @@ import {
   AlertCircle,
 } from "lucide-react";
 
+import { parsePlanUpgradeError } from "../../../api/client";
+import { useUpgradeModal } from "../../billing/UpgradeModalContext";
 import type { PatientDetailViewProps } from "../types/nutritional";
 import type { Assessment } from "../../assessment/types/assessment";
 import type { AssessmentResultData } from "../../assessment/components/ResultsSummary";
@@ -28,6 +30,7 @@ export const PatientDetailView: React.FC<PatientDetailViewProps> = ({
   onBack,
   onNewAssessment,
 }) => {
+  const { openUpgradeModal } = useUpgradeModal();
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [results, setResults] = useState<Array<AssessmentResultData & { assessment_id: number }>>([]);
   const [loading, setLoading] = useState(true);
@@ -105,7 +108,16 @@ export const PatientDetailView: React.FC<PatientDetailViewProps> = ({
       setDownloadingPdf(true);
       await assessmentService.downloadPdfReport(patientId, patientName, assessmentId);
       toast.success("Reporte ISAK descargado.");
-    } catch {
+    } catch (err) {
+      const upgradeErr = parsePlanUpgradeError(err);
+      if (upgradeErr) {
+        openUpgradeModal({
+          requiredPlan: upgradeErr.requiredPlan,
+          feature: upgradeErr.feature || "clinical_pdf_export",
+          reason: upgradeErr.detail,
+        });
+        return;
+      }
       toast.error("No se pudo generar el PDF de la evaluación.");
     } finally {
       setDownloadingPdf(false);

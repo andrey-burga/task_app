@@ -12,6 +12,8 @@ import {
 }
   from "@tanstack/react-query"
 
+import { UpgradeModalProvider } from "./features/billing/UpgradeModalContext";
+
 const queryClient =
   new QueryClient()
 
@@ -22,7 +24,9 @@ createRoot(document.getElementById('root')!).render(
         <QueryClientProvider
           client={queryClient}
         >
-          <App />
+          <UpgradeModalProvider>
+            <App />
+          </UpgradeModalProvider>
         </QueryClientProvider>
         <Toaster
           toastOptions={{

@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarCheck2, Clock, RefreshCw, Sparkles, ArrowUpRight, Utensils } from "lucide-react";
 import toast from "react-hot-toast";
+import { parsePlanUpgradeError } from "../../../api/client";
+import { useUpgradeModal } from "../../billing/UpgradeModalContext";
 import { aiCopilotService, type DailyPlanResponse } from "../../ai/services/aiCopilotService";
 
 interface DailyFocusPlanCardProps {
@@ -13,6 +15,7 @@ export const DailyFocusPlanCard: React.FC<DailyFocusPlanCardProps> = ({
   selectedDate,
   pendingCount,
 }) => {
+  const { openUpgradeModal } = useUpgradeModal();
   const [plan, setPlan] = useState<DailyPlanResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -22,6 +25,15 @@ export const DailyFocusPlanCard: React.FC<DailyFocusPlanCardProps> = ({
       const data = await aiCopilotService.planDay(selectedDate);
       setPlan(data);
     } catch (err: unknown) {
+      const upgradeErr = parsePlanUpgradeError(err);
+      if (upgradeErr) {
+        openUpgradeModal({
+          requiredPlan: upgradeErr.requiredPlan,
+          feature: upgradeErr.feature || "ai_copilot_daily_limit",
+          reason: upgradeErr.detail,
+        });
+        return;
+      }
       const errorObj = err as { response?: { data?: { detail?: string } } };
       toast.error(
         errorObj.response?.data?.detail || "No se pudo generar el plan diario con el Copiloto."

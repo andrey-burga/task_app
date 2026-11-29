@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { PlusCircle, RefreshCw, Sparkles, UtensilsCrossed } from "lucide-react";
 import toast from "react-hot-toast";
+import { parsePlanUpgradeError } from "../../../api/client";
+import { useUpgradeModal } from "../../billing/UpgradeModalContext";
 import {
   aiCopilotService,
   type MealSlot,
@@ -35,6 +37,7 @@ export const NutritionCopilotCard: React.FC<NutritionCopilotCardProps> = ({
   onAddSuggestedMeal,
   onSelectMealSlot,
 }) => {
+  const { openUpgradeModal } = useUpgradeModal();
   const [preferredSlot, setPreferredSlot] = useState<MealSlot | "">("");
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<MealSuggestionsResponse | null>(null);
@@ -50,6 +53,15 @@ export const NutritionCopilotCard: React.FC<NutritionCopilotCardProps> = ({
       });
       setData(res);
     } catch (err: unknown) {
+      const upgradeErr = parsePlanUpgradeError(err);
+      if (upgradeErr) {
+        openUpgradeModal({
+          requiredPlan: upgradeErr.requiredPlan,
+          feature: upgradeErr.feature || "ai_copilot_daily_limit",
+          reason: upgradeErr.detail,
+        });
+        return;
+      }
       const errorObj = err as { response?: { data?: { detail?: string } } };
       toast.error(
         errorObj.response?.data?.detail || "No se pudieron generar sugerencias de comidas."

@@ -4,6 +4,8 @@ import { createSeedDataset } from "./seedData.js";
 
 export type UserRole = "client" | "nutritionist" | "admin";
 export type UserStatus = "active" | "inactive" | "suspended";
+export type UserPlan = "free" | "pro" | "clinical";
+export type UserPlanStatus = "active" | "trialing" | "expired";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack" | string;
 
 export interface UserRecord {
@@ -17,6 +19,9 @@ export interface UserRecord {
   nutritionist_id: number | null;
   first_name?: string;
   last_name?: string;
+  plan: UserPlan;
+  plan_status: UserPlanStatus;
+  plan_expires_at: string | null;
 }
 
 export interface PublicUser {
@@ -26,6 +31,9 @@ export interface PublicUser {
   role: UserRole;
   avatar_url: string | null;
   status: UserStatus;
+  plan: UserPlan;
+  plan_status: UserPlanStatus;
+  plan_expires_at: string | null;
 }
 
 export interface UserProfileRecord {
@@ -200,6 +208,9 @@ export interface CreateUserInput {
   nutritionist_id?: number | null;
   first_name?: string;
   last_name?: string;
+  plan?: UserPlan;
+  plan_status?: UserPlanStatus;
+  plan_expires_at?: string | null;
 }
 
 export interface UpdateUserInput {
@@ -210,6 +221,9 @@ export interface UpdateUserInput {
   role?: UserRole;
   status?: UserStatus;
   nutritionist_id?: number | null;
+  plan?: UserPlan;
+  plan_status?: UserPlanStatus;
+  plan_expires_at?: string | null;
 }
 
 export interface UpsertProfileInput {
@@ -325,6 +339,11 @@ export interface IFinanceRepository {
   deleteInstallment(id: number): Promise<boolean>;
 }
 
+export interface IAiUsageRepository {
+  getDailyCount(userId: number, date: string): Promise<number>;
+  incrementDailyCount(userId: number, date: string): Promise<number>;
+}
+
 export interface IAppRepository {
   users: IUserRepository;
   profiles: IProfileRepository;
@@ -333,6 +352,7 @@ export interface IAppRepository {
   meals: IMealRepository;
   assessments: IAssessmentRepository;
   finance: IFinanceRepository;
+  aiUsage: IAiUsageRepository;
 }
 
 export function sanitizeUser(user: UserRecord): PublicUser {
@@ -343,6 +363,9 @@ export function sanitizeUser(user: UserRecord): PublicUser {
     role: user.role,
     avatar_url: user.avatar_url,
     status: user.status,
+    plan: user.plan,
+    plan_status: user.plan_status,
+    plan_expires_at: user.plan_expires_at,
   };
 }
 
@@ -369,6 +392,7 @@ class InMemoryAppRepository implements IAppRepository {
   private transactionMap = new Map<number, TransactionRecord>();
   private installmentMap = new Map<number, InstallmentPlanRecord>();
   private focusSessionMap = new Map<number, FocusSessionRecord>();
+  private aiDailyUsageMap = new Map<string, number>();
 
   private counters = {
     userId: 1,
@@ -390,6 +414,7 @@ class InMemoryAppRepository implements IAppRepository {
   readonly meals: IMealRepository;
   readonly assessments: IAssessmentRepository;
   readonly finance: IFinanceRepository;
+  readonly aiUsage: IAiUsageRepository;
 
   constructor() {
     this.seedInitialData();
@@ -439,6 +464,9 @@ class InMemoryAppRepository implements IAppRepository {
           nutritionist_id: input.nutritionist_id ?? null,
           first_name: input.first_name,
           last_name: input.last_name,
+          plan: input.plan ?? "free",
+          plan_status: input.plan_status ?? "active",
+          plan_expires_at: input.plan_expires_at ?? null,
         };
         this.userMap.set(record.id, record);
         return clone(record);
@@ -695,6 +723,16 @@ class InMemoryAppRepository implements IAppRepository {
       },
       deleteInstallment: async (id) => this.installmentMap.delete(id),
     };
+
+    this.aiUsage = {
+      getDailyCount: async (userId, date) => this.aiDailyUsageMap.get(`${userId}:${date}`) ?? 0,
+      incrementDailyCount: async (userId, date) => {
+        const key = `${userId}:${date}`;
+        const next = (this.aiDailyUsageMap.get(key) ?? 0) + 1;
+        this.aiDailyUsageMap.set(key, next);
+        return next;
+      },
+    };
   }
 
   private seedInitialData(): void {
@@ -773,7 +811,7 @@ export async function getStoreHealth(): Promise<{
   return {
     database_mode: "memory",
     database_connected: true,
-    tables_count: 15,
+    tables_count: 16,
   };
 }
 

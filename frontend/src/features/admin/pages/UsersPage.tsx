@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { Search, Users, Activity, Stethoscope } from 'lucide-react';
 import { AdminLayout } from '../components/AdminLayout';
-import type { UserProfileResponse } from '../../../types/profile';
+import type { UserPlan, UserPlanStatus, UserProfileResponse } from '../../../types/profile';
 import { adminService, type UserRoleOption } from '../services/adminService';
 import { getApiErrorMessage } from '../../../api/client';
 import { UserDetailPage } from './UserDetailPage';
@@ -17,6 +17,7 @@ export const UsersPage: React.FC = () => {
 
   const [selectedRole, setSelectedRole] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  const [selectedPlan, setSelectedPlan] = useState<string>('all');
 
   useEffect(() => {
     const fetchProfiles = async () => {
@@ -79,13 +80,45 @@ export const UsersPage: React.FC = () => {
     }
   };
 
+  const handlePlanChange = async (
+    userId: number,
+    patch: { plan?: UserPlan; plan_status?: UserPlanStatus }
+  ) => {
+    try {
+      setUpdatingUserId(userId);
+      const res = await adminService.updateUserSubscription(userId, patch);
+      setProfiles((prev) =>
+        prev.map((p) =>
+          p.user.id === userId
+            ? {
+                ...p,
+                user: {
+                  ...p.user,
+                  plan: res.user.plan ?? p.user.plan,
+                  plan_status: res.user.plan_status ?? p.user.plan_status,
+                  plan_expires_at: res.user.plan_expires_at ?? p.user.plan_expires_at,
+                },
+              }
+            : p
+        )
+      );
+      toast.success('Suscripción actualizada correctamente.');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'No se pudo actualizar la suscripción del usuario.'));
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
+
   const filteredProfiles = profiles.filter((p) => {
     const matchesSearch =
       p.user.username.toLowerCase().includes(search.toLowerCase()) ||
       p.user.email.toLowerCase().includes(search.toLowerCase());
     const matchesRole = selectedRole === 'all' || p.user.role === selectedRole;
     const matchesStatus = selectedStatus === 'all' || p.user.status === selectedStatus;
-    return matchesSearch && matchesRole && matchesStatus;
+    const userPlan = p.user.plan || 'free';
+    const matchesPlan = selectedPlan === 'all' || userPlan === selectedPlan;
+    return matchesSearch && matchesRole && matchesStatus && matchesPlan;
   });
 
   if (viewUserId !== null) {
@@ -167,6 +200,17 @@ export const UsersPage: React.FC = () => {
             </select>
 
             <select
+              value={selectedPlan}
+              onChange={(e) => setSelectedPlan(e.target.value)}
+              className="px-3.5 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none font-medium text-slate-700 focus:border-emerald-500"
+            >
+              <option value="all">Todos los Planes</option>
+              <option value="free">Esencial (Free)</option>
+              <option value="pro">Kawsay Pro</option>
+              <option value="clinical">Kawsay Clínico</option>
+            </select>
+
+            <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
               className="px-3.5 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none font-medium text-slate-700 focus:border-emerald-500"
@@ -197,7 +241,7 @@ export const UsersPage: React.FC = () => {
                   <tr className="border-b border-slate-200/80 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                     <th className="px-6 py-4">Usuario</th>
                     <th className="px-6 py-4">Rol asignado</th>
-                    <th className="px-6 py-4">Objetivo</th>
+                    <th className="px-6 py-4">Suscripción</th>
                     <th className="px-6 py-4">Meta Calórica</th>
                     <th className="px-6 py-4">Estado</th>
                     <th className="px-6 py-4 text-right">Ficha</th>
@@ -244,8 +288,38 @@ export const UsersPage: React.FC = () => {
                           </select>
                         </td>
 
-                        <td className="px-6 py-4 font-medium text-slate-600 capitalize">
-                          {p.goal.replace('_', ' ')}
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-2">
+                            <select
+                              aria-label={`Plan de ${p.user.username}`}
+                              value={p.user.plan || 'free'}
+                              disabled={updatingUserId === p.user.id}
+                              onChange={(e) =>
+                                handlePlanChange(p.user.id, { plan: e.target.value as UserPlan })
+                              }
+                              className="text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 outline-none focus:border-emerald-500 cursor-pointer disabled:opacity-50"
+                            >
+                              <option value="free">Esencial</option>
+                              <option value="pro">Pro</option>
+                              <option value="clinical">Clínico</option>
+                            </select>
+
+                            <select
+                              aria-label={`Estado del plan de ${p.user.username}`}
+                              value={p.user.plan_status || 'active'}
+                              disabled={updatingUserId === p.user.id}
+                              onChange={(e) =>
+                                handlePlanChange(p.user.id, {
+                                  plan_status: e.target.value as UserPlanStatus,
+                                })
+                              }
+                              className="text-xs font-medium px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 outline-none focus:border-emerald-500 cursor-pointer disabled:opacity-50"
+                            >
+                              <option value="active">Activo</option>
+                              <option value="trialing">Prueba</option>
+                              <option value="expired">Expirado</option>
+                            </select>
+                          </div>
                         </td>
 
                         <td className="px-6 py-4 font-semibold text-slate-900 tabular-nums">
